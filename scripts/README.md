@@ -12,6 +12,7 @@ because frozen export/provenance records and imports refer to them.
 | [prepare-f16.py](prepare-f16.py) | Prepare the verified BF16-to-F16 model artifact |
 | [prepare-q4.py](prepare-q4.py) | Derive same-source Q4_K_M or Q8_0 artifacts; defaults to the historical Q4 path |
 | [check_repository.py](check_repository.py) | Check navigation links and coverage of this script index |
+| [check_final_report_format.py](check_final_report_format.py) | Check the built final report PDF against the course page, font and text-block format |
 | [package_phase1_recovery.py](package_phase1_recovery.py) | Package restored recovery evidence or verify the committed archive |
 
 ## Phase 1 workload, review and final export

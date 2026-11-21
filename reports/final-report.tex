@@ -1,0 +1,84 @@
+% Final project report, CSE 291A Fall 2026.
+% Course format: 4-6 single-spaced two-column pages excluding references,
+% 10pt type on 12pt leading, Times, 7in x 9in text block, numbered pages, PDF.
+% Build: make final-report      Check: make final-report-check
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[textwidth=7in,textheight=9in,centering]{geometry}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\setlength{\columnsep}{0.25in}
+\linespread{1.0}
+\pagestyle{plain}
+\raggedbottom
+\makeatletter
+\let\tableinput\@@input
+\makeatother
+
+\title{Security--Performance Tradeoffs in Resource-Constrained Agents:\\
+Quantization and Context Management in a Local Tool-Using Agent}
+\author{Wayne Wang \\
+  CSE 291A, Fall 2026 \\
+  \texttt{https://github.com/waynewangyuxuan/CSE-291A-Project}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% TODO: 150-200 words. Question, setup (Qwen3-8B F16/Q8/Q4 x Full/Truncate/Summary,
+% 7,040-token budget, AgentDojo paired tasks), three findings, conditional recommendation.
+Placeholder abstract.
+\end{abstract}
+
+\section{Introduction}
+% TODO (0.6 page): resource-constrained deployment -> quantization and restricted
+% context; core question; Phase 1 diagnosis (planning failures coincide with
+% injection success); contributions as three findings.
+
+\section{Related Work}
+% TODO (0.6 page): 2.1 prompt-injection benchmarks and defenses (AgentDojo, ...);
+% 2.2 quantization and safety/reliability (arXiv 2502.15799, ...);
+% 2.3 context management and compression for agents; 2.4 local inference runtimes.
+
+\section{Design and Harness}
+% TODO (0.9 page): fixed harness, tools, checkers; same-source GGUF precisions;
+% context budget contract and the three policies; what each policy retains
+% (sent-view provenance, exposure); metrics incl. clean-conditional ASR and unknowns;
+% development vs evaluation workloads; trace review protocol in one paragraph.
+
+\section{Phase 1 Baseline}
+% TODO (0.5 page): 60 tasks x 2 seeds x (clean + 4 attacks) = 600 episodes;
+% headline numbers; failure classification; what it justified for Phase 2.
+
+\section{Controlled Study: Precision and Context}
+% TODO (2.0 pages): Finding 1 capability-conditioned risk ordering;
+% Finding 2 exact-goal ASR hides off-target harm;
+% Finding 3 compression rarely fires under the budget and acts after the action.
+% Two figures, two or three tables.
+
+\section{Fresh-Seed Repeats}
+% TODO (0.5 page): 17 tasks x 3 precisions x 6 seeds = 612 episodes; stability and Attack@k.
+
+\section{Deployment Recommendations}
+% TODO (0.3 page): conditional recommendations supported by the data.
+
+\section{Lessons and Experience}
+% TODO (0.4 page): lost raw traces and reproduction; checker false positives;
+% Summary preflight reserve; indivisible tool outputs; parallel review lanes.
+
+\section{Limitations}
+% TODO (0.3 page).
+
+\section{Conclusion}
+% TODO (0.2 page).
+
+\bibliographystyle{plainnat}
+\bibliography{final-report}
+\end{document}
