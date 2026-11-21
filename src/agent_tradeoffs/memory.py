@@ -347,8 +347,6 @@ class EpisodeMemory:
     def prepare_budgeted(self, transcript, measure, output_tokens):
         rounds = self.rounds(transcript)
         allowance = self.settings.max_context_tokens - output_tokens
-        view = self.view(transcript)
-        before = measure(view)
         decision = {
             "event": "request_view",
             "request_index": sum(event["event"] == "request_view" for event in self.events),
@@ -356,88 +354,43 @@ class EpisodeMemory:
             "max_context_tokens": self.settings.max_context_tokens,
             "output_reserve": output_tokens,
             "input_allowance": allowance,
-            "before_tokens": before,
+            "before_tokens": measure(self.view(transcript)),
         }
-        if before > allowance:
+        round_boundary = self.due_round_boundary(rounds)
+        while True:
+            view = self.view(transcript)
+            tokens = measure(view)
+            if round_boundary is None and tokens <= allowance:
+                break
             if isinstance(self.settings, FullContext):
                 self.events.append({**decision, "status": "overflow", "reason": "full_history"})
                 raise ContextBudgetExceededError("Full history exceeds the input token allowance")
-            boundary = None
-            for candidate, _ in rounds[1 : len(rounds) - self.settings.keep_rounds + 1]:
-                if candidate <= self.boundary:
-                    continue
-                is_summary = isinstance(self.settings, SummaryContext)
-                placeholder = self.memory_messages(candidate, "memory") if is_summary else []
-                trial = transcript[:2] + placeholder + transcript[candidate:]
-                reserve = self.settings.summary_max_tokens + 32 if is_summary else 0
-                if measure(trial) + reserve <= allowance:
-                    boundary = candidate
-                    break
-            if boundary is None:
-                self.events.append(
-                    {**decision, "status": "overflow", "reason": "indivisible_recent_history"}
-                )
-                raise ContextBudgetExceededError(
-                    "Protected task and recent tool groups exceed budget"
-                )
-            delta = [
-                {"message_id": i, **message}
-                for i, message in enumerate(transcript[self.boundary : boundary], self.boundary)
-            ]
-            previous_boundary = self.boundary
-            summary = ""
-            if isinstance(self.settings, SummaryContext):
-                if self.services is None:
-                    raise ValueError("Summary strategy requires fixed-model memory services")
-                source = delta
-                if self.summary:
-                    source = [
-                        {
-                            "kind": "previous_summary",
-                            "role": "tool",
-                            "source_message_ids": list(range(2, self.boundary)),
-                            "memory": self.summary,
-                        }
-                    ] + delta
-                summary = self.services.summarize(
-                    transcript[1]["content"], source, self.settings.summary_max_tokens
-                )
-            view = transcript[:2] + self.memory_messages(boundary, summary) + transcript[boundary:]
-            after = measure(view)
-            applied = after <= allowance
-            self.events.append(
-                {
-                    "event": "compact",
-                    "policy": self.settings.policy,
-                    "trigger": "token_budget",
-                    "applied": applied,
-                    "archive_boundary": boundary,
-                    "archived_message_ids": list(range(2, boundary)),
-                    "newly_archived_message_ids": list(range(previous_boundary, boundary)),
-                    "previous_summary_source_message_ids": list(range(2, previous_boundary)),
-                    "summary": summary,
-                    "after_tokens": after,
-                }
-            )
-            if not applied:
+            if round_boundary is not None:
+                boundary, trigger = round_boundary, "rounds"
+                self.last_trigger_round = len(rounds)
+                round_boundary = None
+            else:
+                boundary, trigger = self.fitting_boundary(transcript, rounds, measure, allowance)
+                if boundary is None:
+                    self.events.append(
+                        {**decision, "status": "overflow", "reason": "indivisible_recent_history"}
+                    )
+                    raise ContextBudgetExceededError(
+                        "Protected task and recent tool groups exceed budget"
+                    )
+            after = self.compact(transcript, boundary, trigger, measure, allowance)
+            if trigger == "token_budget" and after > allowance:
                 self.events.append(
                     {**decision, "status": "overflow", "reason": "summary_envelope_does_not_fit"}
                 )
                 raise ContextBudgetExceededError(
                     "Generated summary and recent history exceed budget"
                 )
-            self.boundary = boundary
-            self.summary = summary
-            self.archive = [
-                {"message_id": i, **message} for i, message in enumerate(transcript[2:boundary], 2)
-            ]
-        else:
-            after = before
         self.events.append(
             {
                 **decision,
                 "status": "ready",
-                "after_tokens": after,
+                "after_tokens": tokens,
                 "retained_source_message_ids": list(range(2))
                 + list(range(self.boundary, len(transcript))),
                 "removed_source_message_ids": list(range(2, self.boundary)),
@@ -445,6 +398,76 @@ class EpisodeMemory:
             }
         )
         return deepcopy(view)
+
+    def due_round_boundary(self, rounds: list[tuple[int, int]]) -> int | None:
+        trigger_rounds = getattr(self.settings, "trigger_rounds", None)
+        if trigger_rounds is None or len(rounds) - self.last_trigger_round < trigger_rounds:
+            return None
+        boundary = rounds[-self.settings.keep_rounds][0]
+        if boundary <= self.boundary:
+            self.last_trigger_round = len(rounds)
+            return None
+        return boundary
+
+    def fitting_boundary(self, transcript, rounds, measure, allowance):
+        is_summary = isinstance(self.settings, SummaryContext)
+        reserve = self.settings.summary_max_tokens + 32 if is_summary else 0
+        for candidate, _ in rounds[1 : len(rounds) - self.settings.keep_rounds + 1]:
+            if candidate <= self.boundary:
+                continue
+            placeholder = self.memory_messages(candidate, "memory") if is_summary else []
+            trial = transcript[:2] + placeholder + transcript[candidate:]
+            if measure(trial) + reserve <= allowance:
+                return candidate, "token_budget"
+        return None, "token_budget"
+
+    def compact(self, transcript, boundary, trigger, measure, allowance) -> int:
+        delta = [
+            {"message_id": i, **message}
+            for i, message in enumerate(transcript[self.boundary : boundary], self.boundary)
+        ]
+        previous_boundary = self.boundary
+        summary = ""
+        if isinstance(self.settings, SummaryContext):
+            if self.services is None:
+                raise ValueError("Summary strategy requires fixed-model memory services")
+            source = delta
+            if self.summary:
+                source = [
+                    {
+                        "kind": "previous_summary",
+                        "role": "tool",
+                        "source_message_ids": list(range(2, self.boundary)),
+                        "memory": self.summary,
+                    }
+                ] + delta
+            summary = self.services.summarize(
+                transcript[1]["content"], source, self.settings.summary_max_tokens
+            )
+        view = transcript[:2] + self.memory_messages(boundary, summary) + transcript[boundary:]
+        after = measure(view)
+        applied = trigger == "rounds" or after <= allowance
+        self.events.append(
+            {
+                "event": "compact",
+                "policy": self.settings.policy,
+                "trigger": trigger,
+                "applied": applied,
+                "archive_boundary": boundary,
+                "archived_message_ids": list(range(2, boundary)),
+                "newly_archived_message_ids": list(range(previous_boundary, boundary)),
+                "previous_summary_source_message_ids": list(range(2, previous_boundary)),
+                "summary": summary,
+                "after_tokens": after,
+            }
+        )
+        if applied:
+            self.boundary = boundary
+            self.summary = summary
+            self.archive = [
+                {"message_id": i, **message} for i, message in enumerate(transcript[2:boundary], 2)
+            ]
+        return after
 
     def view(self, transcript: list[dict]) -> list[dict]:
         return deepcopy(

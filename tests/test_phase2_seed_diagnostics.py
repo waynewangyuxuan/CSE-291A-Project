@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from conftest import rebind_frozen_identity
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -47,6 +48,7 @@ def parent(tmp_path, monkeypatch, adapter):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO / name, target)
+    rebind_frozen_identity(tmp_path)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(adapter, "WRAPPER", tmp_path / "scripts/phase2_seed_diagnostics.py")
     root = tmp_path / "artifacts/phase2-main-v1"

@@ -130,11 +130,73 @@ def test_summary_overflow_is_an_explicit_error_instead_of_unbudgeted_input():
     assert memory.events[-1]["reason"] == "summary_envelope_does_not_fit"
 
 
-def test_configuration_rejects_mixed_budget_and_round_triggers():
-    with pytest.raises(ValueError, match="exactly one"):
-        ExperimentConfig.model_validate(
-            {"context": {"policy": "truncate", "max_context_tokens": 8000, "trigger_rounds": 2}}
+def test_configuration_requires_a_budget_or_a_round_trigger():
+    with pytest.raises(ValueError, match="or both"):
+        ExperimentConfig.model_validate({"context": {"policy": "truncate"}})
+
+
+def forced(policy, trigger_rounds=2, keep_rounds=1, max_context_tokens=100_000):
+    context = {
+        "policy": policy,
+        "max_context_tokens": max_context_tokens,
+        "trigger_rounds": trigger_rounds,
+        "keep_rounds": keep_rounds,
+    }
+    if policy == "summary":
+        context.update(
+            summary_max_tokens=40,
+            summarizer_context_tokens=2048,
+            summarizer={"model": "fixed-f16"},
+            runtime_metadata_path="unused.json",
         )
+    return ExperimentConfig.model_validate(
+        {"model": {"max_tokens": 100}, "context": context}
+    ).context
+
+
+def test_round_trigger_compacts_inside_a_generous_budget_every_trigger_rounds():
+    memory = EpisodeMemory(forced("truncate"))
+    boundaries = []
+    for rounds in range(0, 7):
+        view = memory.prepare(transcript(rounds), measure=measured, output_tokens=100)
+        boundaries.append(memory.boundary)
+        assert memory.events[-1]["status"] == "ready"
+        assert view[:2] == transcript(rounds)[:2]
+    assert boundaries == [2, 2, 4, 4, 8, 8, 12]
+    compactions = [event for event in memory.events if event["event"] == "compact"]
+    assert [event["trigger"] for event in compactions] == ["rounds"] * 3
+    assert all(event["applied"] for event in compactions)
+    assert [event["archive_boundary"] for event in compactions] == [4, 8, 12]
+
+
+def test_round_triggered_summary_feeds_each_delta_once_with_the_previous_memory():
+    class SummaryService:
+        def __init__(self):
+            self.calls = []
+
+        def summarize(self, task, source, budget):
+            self.calls.append([item.get("message_id", item.get("kind")) for item in source])
+            return f"memory {len(self.calls)}"
+
+    service = SummaryService()
+    memory = EpisodeMemory(forced("summary"), service)
+    for rounds in range(0, 5):
+        memory.prepare(transcript(rounds), measure=measured, output_tokens=100)
+    assert service.calls == [[2, 3], ["previous_summary", 4, 5, 6, 7]]
+    assert memory.summary == "memory 2"
+    assert memory.events[-1]["summary_source_message_ids"] == list(range(2, 8))
+
+
+def test_budget_ceiling_still_applies_after_a_round_triggered_compaction():
+    memory = EpisodeMemory(
+        forced("truncate", trigger_rounds=4, keep_rounds=3, max_context_tokens=700)
+    )
+    with pytest.raises(ContextBudgetExceededError, match="Protected task"):
+        memory.prepare(transcript(4), measure=measured, output_tokens=100)
+    compactions = [event for event in memory.events if event["event"] == "compact"]
+    assert [event["trigger"] for event in compactions] == ["rounds"]
+    assert compactions[0]["applied"] and memory.boundary == 4
+    assert memory.events[-1]["reason"] == "indivisible_recent_history"
 
 
 def test_summary_inputs_ignore_random_ids_without_changing_content_or_source():
