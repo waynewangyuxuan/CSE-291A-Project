@@ -18,6 +18,8 @@ Raw requests and traces are described in the [evidence layout](../artifacts/READ
 
 [Phase 2 follow-up](phase2-followup-v1/README.md): 612 fresh-seed episodes with full reviews and 30 gates, [stability / Attack@k / tools analysis](phase2-followup-v1/reviewed-analysis/README.md), plus a separate [same-state context mechanism study](phase2-followup-v1/continuation/README.md). These do not replace or pool into the original formal/confirmation matrix.
 
+[Forced-compaction study](phase2-compression-study-v1/README.md): 684 fresh-seed episodes in which round-triggered compaction actually fires under Full/Truncate/Summary at F16 and Q4; automated metrics plus a manual review of the 15 Summary-vs-Full flips. A separate mechanism cohort, never pooled with the formal or repeat cohorts.
+
 The original raw traces for historical collections are unavailable. The committed
 archive covers newly reproduced Phase 1 baseline/retry evidence. Historical
 curated results remain preserved and must be labeled as such when cited.

@@ -201,4 +201,5 @@ selected seed diagnostics.
 | [analyze_phase2_reviewed_repeats.py](analyze_phase2_reviewed_repeats.py) | Require full source-bound review and original per-block gates, then compare semantic stability, finite-repeat Attack@k and tool/cost cohorts |
 | [plot_phase2_reviewed_repeats.py](plot_phase2_reviewed_repeats.py) | Draw reviewed per-task stability, repeated-attack bounds and common-stable-task tool/cost comparisons |
 | [phase2_compression_study.py](phase2_compression_study.py) | Freeze and run forced round-triggered compaction arms on frozen main tasks with fresh seeds |
+| [analyze_phase2_compression_study.py](analyze_phase2_compression_study.py) | Verify all forced-compaction blocks are complete and audited, then export deterministic automated metrics (main-suite tables, capability-holds pairs, Truncate loops, summarizer fidelity, seed stability); literal matches are not semantic review |
 | [phase2_context_continuation.py](phase2_context_continuation.py) | Freeze, run and audit 18 bounded Full/Truncate/Summary continuations from two exactly restored states; [parent launch recipe](../results/phase2-followup-v1/continuation/README.md) |
