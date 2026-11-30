@@ -8,7 +8,7 @@ Collection is complete: [1,098 formal episodes](../results/phase2-main-v1/README
 [24 selected diagnostic episodes](../results/phase2-seed-diagnostics-v1/README.md),
 [612 fresh-seed repeats](../results/phase2-followup-v1/reviewed-analysis/README.md)
 and the [684-episode forced-compaction study](../results/phase2-compression-study-v1/README.md),
-all trace-reviewed. The [final report](../reports/final-report.tex) is the course
+all trace-reviewed. The [final report](../reports/final-report.pdf) is the course
 deliverable; the section below rebuilds it and every number in it offline. The
 [batch plan](phase2-batches.md) records the frozen collection design and
 completion. `make phase2-spike-status` refers only to the 18-episode development
