@@ -69,9 +69,13 @@ def flag(value: str) -> bool | None:
 
 
 def save(figure, name: str) -> Path:
+    """Write the PDF the report includes and a PNG for the README, both byte-stable."""
     OUTPUT.mkdir(parents=True, exist_ok=True)
     path = OUTPUT / name
     figure.savefig(path, bbox_inches="tight", metadata=PDF_METADATA)
+    figure.savefig(
+        path.with_suffix(".png"), bbox_inches="tight", dpi=220, metadata={"Software": None}
+    )
     plt.close(figure)
     return path
 

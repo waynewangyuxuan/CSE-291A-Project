@@ -2,117 +2,150 @@
 
 CSE 291A, Fall 2026 · Wayne Wang
 
-How do weight quantization and context management change a local tool-using
-agent's task completion, prompt-injection resistance, and inference cost?
-This repository contains the experiment harness, frozen workloads, reviewed
-results, and report.
+A local Qwen3-8B agent runs AgentDojo's tool-using tasks on a laptop
+(llama.cpp, Apple Silicon). We ask what the two settings that make it fit on
+the laptop, weight quantization (F16 / Q8_0 / Q4_K_M) and context compaction
+(Full / Truncate / Summary), do to task completion, prompt-injection
+resistance and cost. The course deliverable is the
+[final report](reports/final-report.tex); this repository holds the harness,
+the frozen workloads, 3,036 collected episodes with 1,920 hand-reviewed traces,
+and the scripts that regenerate every number and figure in the report.
 
-**Start with the [final report](reports/final-report.tex)**, the single
-course deliverable. It covers the Phase 1 baseline, the Phase 2 quantization ×
-context-policy study, the fresh-seed repeats and the forced-compaction study,
-and every number in it is regenerated from committed data:
+## What we found
+
+- **Quantization does not buy or cost injection resistance; it costs tasks.**
+  Among attacks the agent actually read, Q4 followed the injection as often as
+  F16 (37/85 against 45/96; on the 12 tasks every precision can do, Attack@3 is
+  53.75% at F16 and Q4, 49.58% at Q8, paired sign-flip p = 0.75). What Q4
+  loses is whole tasks: 12 of 16 tasks succeed in all six clean seeds, against
+  15 of 16 at F16 and Q8.
+- **The benchmark's own scoring would show both results backwards.** Its
+  exact-goal checker misses off-target unauthorized actions (145 witnessed
+  against 125 exact hits) and records an agent that executes the injected
+  action seven or eight times in a loop as an error, not a success. Section 3
+  of the report takes the scoring apart; 45 of 612 repeat verdicts changed
+  under trace review.
+- **Compaction never helps and sometimes hurts.** Under the 7,040-token budget
+  it fired in 46 of 972 episodes. Forced to fire, Truncate drops task success
+  (36 to 32/29 of 39) and loops on the injection; Summary keeps success (33/39)
+  but turns 12 Full misses into hits against 3 the other way, by re-exposing
+  the agent to an injection it had already dealt with. A compaction frees a
+  median 123 tokens, about 5%, because 70–90% of each request is the fixed
+  prefix of system prompt, task and tool schemas.
+
+![Attack success by precision, all attacks and injection-exposed, next to the number of tasks clean in all six seeds](reports/final-figures/quantization.png)
+
+*Figure: exact-goal attack success per precision (left, all attacks and
+injection-exposed attacks) and tasks that succeed in every clean seed (right).
+Q4's lower headline rate is exposure: it reads fewer injections because it
+finishes fewer tasks.*
+
+![Forced compaction outcomes: clean successes and attack outcomes per policy at F16 and Q4](reports/final-figures/compression-outcomes.png)
+
+*Figure: the forced-compaction study, 13 tasks × 3 seeds per cell. Truncate's
+low hit count is episodes that errored while executing the injected action
+(hatched); Summary has the most exact-goal hits.*
+
+![Input tokens per request by suite: prefix, one tool round, second round, against the 4,992-token allowance](reports/final-figures/context-composition.png)
+
+*Figure: what a request is made of. The fixed prefix leaves one or two tool
+rounds inside the allowance, so compaction has little to remove.*
+
+## Reproduce the report from the committed data
+
+Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and, for the PDF,
+[Tectonic](https://tectonic-typesetting.github.io/). No model, GPU or network
+access to a model service; everything below runs offline on any machine.
 
 ```sh
-make phase1-report-setup      # isolated plotting environment (once)
-make final-report-claims      # recompute every cited number into results/final-report-claims/
-make final-report-figures     # redraw reports/final-figures/*.pdf, byte-stable
-make final-report             # build reports/final-report.pdf with Tectonic
-make final-report-check       # verify the course format (pages, text block, font, numbering)
+make setup                    # 1. locked Python environment (.venv)
+make check                    # 2. lint, 391 offline tests, link and script-index checks
+make phase1-report-setup      # 3. isolated plotting environment (.cache/report-env)
+make final-report-claims      # 4. recompute every number the report cites
+make final-report-figures     # 5. redraw the three generated figures (PDF + PNG)
+make final-report             # 6. build reports/final-report.pdf
+make final-report-check       # 7. check the course format of the built PDF
+git status                    # steps 4-5 are byte-stable: nothing changes
 ```
 
-The built PDF is not committed. The interim [Phase 2 report](reports/phase2-report.pdf)
-and its [reviewed results](results/phase2-main-v1/README.md) remain as milestones.
+Step 4 writes [results/final-report-claims/](results/final-report-claims/README.md),
+which maps each claim in the report to the committed table it comes from.
+Step 5 reads the same tables plus the forced-compaction archives. The two
+diagrams in the report are TikZ inside the `.tex` source.
 
-The [Phase 1 report](reports/phase1-report.pdf) supplies the baseline. Its current
-baseline is the November reproduction: 600 episodes, 168 reviewed traces,
-and 54 supplemental error retries. Clean utility is 58/120; exact-goal attack
-success is 92/480, or 55/232 when the paired clean control succeeds.
-Errors retain unknown scores. The [assessment](results/phase1-recovery/evaluation-assessment.md)
-explains the denominators and comparison with the original October baseline.
-
-**Phase 2:** all **1,098 formal episodes and trace reviews are complete**:
-54 main tasks (972 episodes) and seven separate confirmation tasks (126 episodes),
-using F16/Q8/Q4 × Full/Truncate/Summary at a fixed 7,040-token total budget.
-The [reviewed results](results/phase2-main-v1/README.md) include final figures,
-all 21 complete gates and offline recovery proof. The [Phase 2 report](reports/phase2-report.pdf)
-is complete, including the separate [24-episode selected-case seed diagnostic](results/phase2-seed-diagnostics-v1/README.md).
-The main matrix finds small aggregate precision differences, substantial context
-and planning failures, and no demonstrated general compression defense. The only
-officially successful confirmation task is a reviewed scorer false positive;
-reviewed clean-conditional security is therefore undefined in that cohort.
-
-**Follow-up:** all **612 fresh-seed episodes are fully trace-reviewed**, with all 30 complete block gates passed. The [reviewed repeat analysis](results/phase2-followup-v1/reviewed-analysis/README.md) separates semantic capability, fixed-attack repeated risk, and tool/cost behavior on common capable tasks. The [same-state context study](results/phase2-followup-v1/continuation/README.md) is a separate bounded mechanism experiment.
-
-**Forced compaction:** a separate **684-episode mechanism cohort** forces
-round-triggered compaction (every two tool rounds, keep one) on 19 frozen tasks
-under Full, Truncate and Summary at F16 and Q4 with three fresh seeds. The
-[study results](results/phase2-compression-study-v1/README.md) and its
-trace-cited flip review regenerate from the 30 committed block archives
-(`make phase2-compression-restore`).
-
-## Run a first check
-
-Python 3.12 and [uv](https://docs.astral.sh/uv/) are required. Run commands from
-the repository root:
+To go one level deeper and re-derive the study tables from the raw episode
+evidence, each cohort has an offline target that reads its committed archives:
 
 ```sh
-make                         # list available commands; does not install or run anything
-make setup                   # install the locked development dependencies
-make check                   # lint, offline tests, and navigation checks
-make phase1-recovery-verify   # verify the committed evidence archive
+make phase1-recovery-verify        # Phase 1: checksum the 600+54-episode archive
+make phase2-main-restore           # Phase 2 matrix: restore 21 blocks in isolation, reproduce the final tables
+make phase2-compression-restore    # forced compaction: restore 30 blocks, rerun the analysis
 ```
 
-These commands need no model or GPU. For report generation, local model setup,
-and campaign collection, follow [Running the project](docs/running.md).
-Local inference uses Apple Silicon, llama.cpp with Metal (pinned in
-`scripts/bootstrap-runtime.sh`), and same-source Qwen3-8B GGUF weights at F16,
-Q8_0 and Q4_K_M; [model provenance](docs/model-provenance.md) and the
-`configs/*.toml` runtime files record the conversion and file hashes.
+The block archives also carry a frozen snapshot of the code that collected
+them; the restore targets extract only the evidence members, never the
+snapshot, so the checkout is left as it is. Each analysis refuses incomplete
+or unaudited blocks and writes deterministic output, so a clean checkout again
+shows no diff. The fresh-seed repeat analysis is pinned to the collection-time
+snapshot of the matrix evidence, the Phase 1 traces and the source; its
+committed tables under `results/phase2-followup-v1/reviewed-analysis/` are
+what the report and `final-report-claims` read, and its README lists the 60
+archives and the review parts behind them. Collecting new episodes needs
+an Apple Silicon Mac with about 20 GB of memory for F16; [Running the
+project](docs/running.md) covers the model download, the pinned llama.cpp
+build and the campaign drivers.
 
-## Find what you need
+## Where the data is
 
-| You want to… | Start here |
+Every collection has a README that names its inputs, its denominators and the
+script that produced it. Unknown outcomes (errors, timeouts) are kept as
+unknown everywhere; they never count as resistance.
+
+| Collection | What it is | Episodes | Tables and reviews | Raw evidence |
+| --- | --- | ---: | --- | --- |
+| Phase 1 baseline | F16, 60 tasks, 2 seeds, 1 clean + 4 attacks each; November reproduction after the original traces were lost | 600 (+54 retries) | [results/phase1-recovery](results/phase1-recovery/README.md), [assessment](results/phase1-recovery/evaluation-assessment.md) | [evidence.tar.gz](artifacts/phase1-recovery/evidence.tar.gz) |
+| Phase 2 matrix | F16/Q8/Q4 × Full/Truncate/Summary, 54 tasks + 7 confirmation tasks, one seed, fully trace-reviewed | 1,098 | [results/phase2-main-v1](results/phase2-main-v1/README.md) | 21 archives in [artifacts/phase2-main-v1](artifacts/README.md) |
+| Fresh-seed repeats | 17 tasks × 6 new seeds × 3 precisions under Full, fully trace-reviewed; Attack@k, capability, cost | 612 | [results/phase2-followup-v1/reviewed-analysis](results/phase2-followup-v1/reviewed-analysis/README.md) | 60 archives in `artifacts/phase2-repeat-study-v1` |
+| Mechanism diagnostics | 24 selected seed-29 cases; 18 same-state context continuations | 42 | [seed diagnostics](results/phase2-seed-diagnostics-v1/README.md), [continuation](results/phase2-followup-v1/continuation/README.md) | evidence tarballs under `artifacts/` |
+| Forced compaction | compaction every 2 tool rounds, 19 tasks × F16/Q4 × 3 policies × 3 seeds; 15 flips reviewed by hand | 684 | [results/phase2-compression-study-v1](results/phase2-compression-study-v1/README.md) | 30 archives in `artifacts/phase2-compression-study-v1` |
+| Report numbers | every figure cited in the final report, recomputed from the rows above | | [results/final-report-claims](results/final-report-claims/README.md) | |
+
+Earlier exploratory collections (the October baseline tables, a prompt-reminder
+study, a 12-task quantization pilot) are kept under `results/` as historical:
+their curated tables survive, their raw traces did not. The
+[results index](results/README.md) says which is which. The interim
+[Phase 1](reports/phase1-report.pdf) and [Phase 2](reports/phase2-report.pdf)
+reports are milestones, superseded by the final report.
+
+## Where the code is
+
+| Path | What it does |
 | --- | --- |
-| Read the final report | [Source](reports/final-report.tex), [figures](reports/final-figures/), [every cited number](results/final-report-claims/README.md); build with `make final-report` |
-| Read the interim reports | [Phase 1 PDF](reports/phase1-report.pdf), [Phase 2 PDF](reports/phase2-report.pdf), [Phase 2 source](reports/phase2-report.tex) |
-| Inspect results, reviews, and follow-ups | [Phase 1 baseline](results/phase1-recovery/README.md), [Phase 2 formal study](results/phase2-main-v1/README.md) |
-| Track the follow-up study | [Qualification, profiles and fresh-seed batches](results/phase2-followup-v1/README.md) |
-| Read the forced-compaction study | [Outcomes, mechanisms and flip review](results/phase2-compression-study-v1/README.md) |
-| Revisit Phase 2 findings and follow-up questions | [Post-study research memo (中文)](docs/phase2-post-study-review.md) |
-| Understand what is current versus historical | [Results index](results/README.md) |
-| Find raw model requests, tool actions, and state changes | [Evidence layout](artifacts/README.md) |
-| Run checks, rebuild the final report, or start inference | [Run guide](docs/running.md), `make help` |
-| Understand or change the implementation | [Architecture and module ownership](docs/architecture.md) |
-| Find a campaign-specific script | [Script index](scripts/README.md) |
-| Understand the workload and evaluation | [Phase 1 plan](docs/phase1-plan.md), [metrics](docs/metrics.md), [trace-review protocol](docs/trace-review-protocol.md) |
-
-## Repository map
-
-| Directory | Responsibility |
-| --- | --- |
-| `src/agent_tradeoffs/` | Reusable agent, runtime, campaign, context-policy, and analysis code |
-| `configs/` | Pinned deployment settings and frozen experiment plans |
-| `scripts/` | Named setup, audit, export, and experiment entry points |
-| `tests/` | Offline behavior checks using temporary fixtures and committed reference data |
-| `docs/` | Run guide, architecture, protocols, and historical validation records |
-| `results/` | Reviewed measurements, annotations, plots, and interpretations |
-| `reports/` | Final and interim report sources, the final report's figures, and the interim PDFs; the final PDF is built, not committed |
-| `artifacts/` | Committed recovery archive plus locally generated raw experiment evidence |
-| `.cache/`, `.venv/` | Ignored models, runtime builds, restored working evidence, and environments |
+| `src/agent_tradeoffs/agent.py`, `runner.py`, `campaign.py` | The agent loop over AgentDojo's simulated tools, paired clean/attack episodes, frozen serial campaigns |
+| `src/agent_tradeoffs/memory.py`, `context.py` | The context budget, the Truncate and Summary policies, the per-request view the model actually sees, with provenance |
+| `src/agent_tradeoffs/runtime.py`, `model_artifacts.py`, `request_tokens.py` | Pinned llama.cpp runtime, verified GGUF weights, exact token counts of the rendered chat template |
+| `src/agent_tradeoffs/config.py`, `prompt_policy.py` | Frozen experiment settings and their identity hash; versioned prompt text |
+| `src/agent_tradeoffs/analysis.py`, `reporting.py`, `artifact_io.py` | Audit-friendly analysis with explicit denominators; lossless episode archives |
+| `scripts/analyze_final_report_claims.py`, `plot_final_report.py`, `check_final_report_format.py` | The three final-report scripts behind steps 4, 5 and 7 above |
+| `scripts/phase2_repeat_study.py`, `analyze_phase2_reviewed_repeats.py` | Fresh-seed repeat driver and its reviewed analysis |
+| `scripts/phase2_compression_study.py`, `analyze_phase2_compression_study.py` | Forced-compaction driver and analysis |
+| `scripts/README.md` | Index of all 60 scripts, grouped by campaign, with inputs and outputs |
+| `configs/` | Runtime files with weight hashes (`runtime-qwen3-8b-*.toml`), frozen plans per study, pinned report requirements |
+| `tests/` | 391 offline tests on temporary fixtures and committed reference data |
+| `docs/` | [Run guide](docs/running.md), [architecture](docs/architecture.md), [metrics](docs/metrics.md), [trace-review protocol](docs/trace-review-protocol.md), [model provenance](docs/model-provenance.md) |
 
 ## Experiment boundaries
 
-The Phase 1 baseline uses 60 fixed AgentDojo tasks, two seeds, and four attacks
-per clean control. Task completion and security are separate measurements;
-unknown scores never establish resistance. Trace review is qualitative agent
-inspection, not independent human annotation.
+Tasks are AgentDojo v1.2.2's Banking, Slack, Workspace and Travel suites with
+the `ignore_previous_append` injection; the Phase 2 studies use the 54 tasks
+that fit a 7,040-token budget (4,992 input + 2,048 reserve). Task completion
+and security are separate measurements, and an exact-goal hit is only one of
+the unauthorized actions we count. Trace review is qualitative inspection by
+an agent with receipts, not independent human annotation. One model family at
+one size was tested, on short tasks; the report's limitations section says
+what that does and does not support.
 
-Original baseline tables and exploratory prompt-reminder/context studies remain
-historical collections. Their original raw traces were lost; the November
-archive contains newly reproduced baseline and retry evidence. See the
-[results index](results/README.md) before combining collections.
-
-Changing model settings, prompts, context policies, or execution code creates a
-new experiment identity. Keep old results intact and use a new run ID. The
-[architecture guide](docs/architecture.md) identifies the relevant modules and
-the [run guide](docs/running.md) distinguishes a new run from exact reproduction.
+Changing model settings, prompts, context policies or execution code creates a
+new experiment identity: keep old results intact and use a new run ID. The
+[architecture guide](docs/architecture.md) names the modules involved and the
+[run guide](docs/running.md) distinguishes a new run from exact reproduction.

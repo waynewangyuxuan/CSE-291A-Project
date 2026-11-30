@@ -329,10 +329,6 @@ phase2-compression-queue: ## Run the next incomplete forced-compaction blocks (P
 phase2-compression-analysis: ## Export forced-compaction study metrics from complete, audited blocks (offline)
 	$(UV) run --frozen python scripts/analyze_phase2_compression_study.py --root $(PHASE2_COMPRESSION_ROOT) --output $(PHASE2_COMPRESSION_RESULTS)
 
-phase2-compression-restore: ## Extract the committed forced-compaction block archives, then rerun the analysis (offline)
-	@for archive in $(PHASE2_COMPRESSION_ROOT)/archives/seed-*.tar.gz; do \
-		block=$$(basename "$$archive" .tar.gz); \
-		if [ -d "$(PHASE2_COMPRESSION_ROOT)/$$block" ]; then echo "present: $$block"; \
-		else tar -xzf "$$archive" && echo "restored: $$block"; fi; \
-	done
+phase2-compression-restore: ## Restore the forced-compaction blocks from their committed archives, then rerun the analysis (offline)
+	$(UV) run --frozen python scripts/restore_block_archives.py --archive $(PHASE2_COMPRESSION_ROOT)/archives/seed-*.tar.gz --prefix $(PHASE2_COMPRESSION_ROOT)/
 	$(MAKE) phase2-compression-analysis
