@@ -16,6 +16,7 @@ because frozen export/provenance records and imports refer to them.
 | [analyze_final_report_claims.py](analyze_final_report_claims.py) | Recompute every scratchpad-derived number cited in the final report from the committed reviewed data, with each count's definition; writes [results/final-report-claims](../results/final-report-claims/README.md) |
 | [plot_final_report.py](plot_final_report.py) | Draw the three final-report figures (quantization exposure and capability, forced-compaction outcomes, per-suite context composition) from the reviewed exports and the archived context events; byte-stable output |
 | [package_phase1_recovery.py](package_phase1_recovery.py) | Package restored recovery evidence or verify the committed archive |
+| [restore_block_archives.py](restore_block_archives.py) | Extract only the evidence members of committed block archives (`--prefix`), skipping the frozen source snapshots they also carry; used by `make phase2-compression-restore` |
 
 ## Phase 1 workload, review and final export
 
