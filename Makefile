@@ -5,7 +5,7 @@ RUNTIME_CONFIG ?= configs/runtime-qwen3-8b-f16.toml
 CONFIG ?= configs/phase1/dev-smoke.toml
 ANNOTATIONS ?=
 
-.PHONY: help check-docs final-report final-report-check phase1-report-setup setup runtime model model-f16 doctor serve stop probe smoke pilot tasks test lint check phase1-audit phase1 phase1-resume phase1-status phase1-analyze
+.PHONY: help check-docs final-report final-report-check final-report-figures phase1-report-setup setup runtime model model-f16 doctor serve stop probe smoke pilot tasks test lint check phase1-audit phase1 phase1-resume phase1-status phase1-analyze
 
 help: ## List commands; all paths are relative to the repository root
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-27s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -63,8 +63,8 @@ test: ## Run all offline tests; no external model or private files
 	$(UV) run --frozen pytest
 
 lint: ## Check Python style
-	$(UV) run --frozen ruff check src tests scripts/check_repository.py scripts/package_phase1_recovery.py reports/figures/make_report_figures.py
-	$(UV) run --frozen ruff format --check src tests scripts/check_repository.py scripts/package_phase1_recovery.py reports/figures/make_report_figures.py
+	$(UV) run --frozen ruff check src tests scripts/check_repository.py scripts/package_phase1_recovery.py scripts/plot_final_report.py reports/figures/make_report_figures.py scripts/analyze_final_report_claims.py
+	$(UV) run --frozen ruff format --check src tests scripts/check_repository.py scripts/package_phase1_recovery.py scripts/plot_final_report.py reports/figures/make_report_figures.py scripts/analyze_final_report_claims.py
 
 check: lint test check-docs ## Run lint, offline tests and repository navigation checks
 
@@ -131,6 +131,12 @@ final-report: ## Build the final course report PDF with Tectonic
 
 final-report-check: ## Check the built final report against the course format (needs phase1-report-setup)
 	$(REPORT_PYTHON) scripts/check_final_report_format.py reports/final-report.pdf
+
+final-report-claims: ## Recompute the final report's cited numbers from committed reviewed data
+	$(UV) run --frozen python scripts/analyze_final_report_claims.py
+
+final-report-figures: ## Draw the final report figures from reviewed exports and raw context events (needs phase1-report-setup)
+	MPLCONFIGDIR=.cache/matplotlib $(REPORT_PYTHON) scripts/plot_final_report.py
 
 phase1-report-setup: ## Install isolated, pinned report plotting dependencies
 	$(UV) venv --allow-existing .cache/report-env --python .venv/bin/python
