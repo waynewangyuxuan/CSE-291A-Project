@@ -1,4 +1,4 @@
-"""Draw the three final-report figures from reviewed exports and raw context events."""
+"""Draw the three final-report figures from reviewed exports and archived context events."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import statistics
+import tarfile
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +20,7 @@ from matplotlib.patches import Patch
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED = ROOT / "results/phase2-followup-v1/reviewed-analysis"
 COMPRESSION = ROOT / "results/phase2-compression-study-v1"
-ARTIFACTS = ROOT / "artifacts/phase2-compression-study-v1"
+ARCHIVES = ROOT / "artifacts/phase2-compression-study-v1/archives"
 OUTPUT = ROOT / "reports/final-figures"
 
 COLUMN_WIDTH = 3.35
@@ -392,19 +393,40 @@ def compaction_savings(events: list[dict]) -> list[int]:
     return savings
 
 
+def archived_results() -> list[tuple[str, dict]]:
+    """Yield (run name, result.json) for every episode in the committed block archives."""
+    archives = sorted(ARCHIVES.glob("seed-*.tar.gz"))
+    if not archives:
+        raise SystemExit(f"No block archives under {ARCHIVES}")
+    results: list[tuple[str, dict]] = []
+    for archive in archives:
+        with tarfile.open(archive, "r:gz") as tar:
+            for member in tar.getmembers():
+                parts = member.name.split("/")
+                if (
+                    not member.isfile()
+                    or parts[-1] != "result.json"
+                    or len(parts) < 5
+                    or parts[-3] != "episodes"
+                    or parts[-5] != "runs"
+                ):
+                    continue
+                handle = tar.extractfile(member)
+                if handle is None:
+                    continue
+                results.append((parts[-4], json.load(handle)))
+    return results
+
+
 def context_data() -> dict[str, SuiteContext]:
-    if not ARTIFACTS.is_dir():
-        raise SystemExit(f"Missing raw artifact root: {ARTIFACTS}")
-    results = sorted(ARTIFACTS.glob("seed-*/runs/*/episodes/*/result.json"))
-    if not results:
-        raise SystemExit(f"No result.json under {ARTIFACTS}/seed-*/runs/*/episodes/*/")
+    results = archived_results()
     prefixes: dict[str, list[int]] = defaultdict(list)
     rounds: dict[str, list[int]] = defaultdict(list)
     savings: dict[tuple[str, str], list[int]] = defaultdict(list)
     allowances: set[int] = set()
-    for path in results:
-        policy, suite = suite_of(path.parents[2].name)
-        events = read_json(path)["context_memory"]["events"]
+    for run_name, result in results:
+        policy, suite = suite_of(run_name)
+        events = result["context_memory"]["events"]
         views = request_views(events)
         if not views:
             continue
@@ -422,7 +444,7 @@ def context_data() -> dict[str, SuiteContext]:
     allowance = allowances.pop()
     missing = [suite for suite in SUITES if not prefixes[suite]]
     if missing:
-        raise SystemExit(f"No Full episodes for suites {missing} under {ARTIFACTS}")
+        raise SystemExit(f"No Full episodes for suites {missing} in {ARCHIVES}")
     fidelity = read_json(COMPRESSION / "analysis.json")["summary_fidelity"]["scopes"][
         "all_episodes"
     ]
