@@ -7,9 +7,11 @@ A local Qwen3-8B agent runs AgentDojo's tool-using tasks on a laptop
 the laptop, weight quantization (F16 / Q8_0 / Q4_K_M) and context compaction
 (Full / Truncate / Summary), do to task completion, prompt-injection
 resistance and cost. The course deliverable is the
-[final report](reports/final-report.tex); this repository holds the harness,
-the frozen workloads, 3,036 collected episodes with 1,920 hand-reviewed traces,
-and the scripts that regenerate every number and figure in the report.
+[final report](reports/final-report.pdf) (built from
+[final-report.tex](reports/final-report.tex)); this repository holds the
+harness, the frozen workloads, 3,036 collected episodes with 1,920
+hand-reviewed traces, and the scripts that regenerate every number and figure
+in the report.
 
 ## What we found
 
