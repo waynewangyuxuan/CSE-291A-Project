@@ -2,6 +2,7 @@
 % Course format: 4-6 single-spaced two-column pages excluding references,
 % 10pt type on 12pt leading, Times, 7in x 9in text block, numbered pages, PDF.
 % Build: make final-report      Check: make final-report-check
+% Figures: make final-report-figures (scripts/plot_final_report.py -> reports/final-figures/)
 \documentclass[10pt,twocolumn,letterpaper]{article}
 \usepackage[textwidth=7in,textheight=9in,centering]{geometry}
 \usepackage{times}
@@ -11,73 +12,618 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
 \setlength{\columnsep}{0.25in}
 \linespread{1.0}
 \pagestyle{plain}
 \raggedbottom
-\makeatletter
-\let\tableinput\@@input
-\makeatother
+\graphicspath{{final-figures/}}
 
 \title{Security--Performance Tradeoffs in Resource-Constrained Agents:\\
 Quantization and Context Management in a Local Tool-Using Agent}
-\author{Wayne Wang \\
-  CSE 291A, Fall 2026 \\
-  \texttt{https://github.com/waynewangyuxuan/CSE-291A-Project}}
+\author{Wayne Wang, CSE 291A, Fall 2026 \quad
+  \texttt{github.com/waynewangyuxuan/CSE-291A-Project}}
 \date{}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-% TODO: 150-200 words. Question, setup (Qwen3-8B F16/Q8/Q4 x Full/Truncate/Summary,
-% 7,040-token budget, AgentDojo paired tasks), three findings, conditional recommendation.
-Placeholder abstract.
+Local tool-using agents are deployed under two cost-driven settings: quantized
+weights and a bounded context that drops or summarizes history. We measure
+what both do to a Qwen3-8B agent facing indirect prompt injection in AgentDojo.
+Across 3,036 episodes (F16, Q8\_0 and Q4\_K\_M; Full, Truncate and Summary
+context under a 7,040-token budget) with 1,920 traces reviewed by hand, the
+benchmark's own scores mislead, so we first restate the measures: unknowns are
+never resistance, rates are conditioned on exposure and on paired clean
+success, and a broader label records any unauthorized action. Two results
+follow for this model on these tasks. Precision does not change
+susceptibility: an exposed Q4 agent follows the injection as often as F16, and
+Q4's lower aggregate rate is four tasks it can no longer reach. Compacting the
+history buys no security: under the default budget it almost never fires;
+forced, truncation re-executes the injected action in loops the checker scores
+as unknown, and summarization keeps the task but turns misses into hits by
+discarding the record of actions already taken, while freeing about 5\% of a
+context that the tool schema, not the history, fills.
 \end{abstract}
 
+% ---------------------------------------------------------------- 0.5 page
 \section{Introduction}
-% TODO (0.6 page): resource-constrained deployment -> quantization and restricted
-% context; core question; Phase 1 diagnosis (planning failures coincide with
-% injection success); contributions as three findings.
+A tool-using agent that runs on one laptop has to fit an 8B model and its
+context into local memory. Two settings decide whether it fits: the precision
+of the weights and how much of the conversation history is kept in the prompt.
+Both are usually chosen for cost. This report asks what they do to the agent's
+behaviour under indirect prompt injection, where an attacker's instruction
+arrives inside a tool result, and to the agent's ability to finish its task.
+The course brief warned not to assume that lower precision must reduce
+security; we also did not assume that dropping history, and with it the
+injected text, must improve it.
 
-\section{Related Work}
-% TODO (0.6 page): 2.1 prompt-injection benchmarks and defenses (AgentDojo, ...);
-% 2.2 quantization and safety/reliability (arXiv 2502.15799, ...);
-% 2.3 context management and compression for agents; 2.4 local inference runtimes.
+We ran Qwen3-8B at F16, Q8\_0 and Q4\_K\_M under three context policies
+(Full, Truncate, Summary) inside a 7,040-token budget on AgentDojo's paired
+clean and attacked tasks: 3,036 episodes across a baseline, a controlled
+matrix, a six-seed repeat cohort and a forced-compaction study, with 1,920
+traces reviewed by hand. Two results come out, and both are claims about this
+model on these tasks rather than general laws.
 
-\section{Design and Harness}
-% TODO (0.9 page): fixed harness, tools, checkers; same-source GGUF precisions;
-% context budget contract and the three policies; what each policy retains
-% (sent-view provenance, exposure); metrics incl. clean-conditional ASR and unknowns;
-% development vs evaluation workloads; trace review protocol in one paragraph.
+First, precision does not change susceptibility. When the agent has seen the
+injection, Q4 follows it as often as F16; what Q4 loses is whole tasks, and its
+lower aggregate attack rate is those tasks never reaching the poisoned call.
+Second, compacting the history buys no security and costs some. Under the
+default budget compaction almost never fires on these short tasks. When forced,
+truncation makes the agent lose the task and re-execute the injected action in
+a loop, and summarization keeps the task but turns misses into hits, because
+what the summary drops is the record that the agent had already acted or
+already ignored the instruction. Neither policy frees more than about 5\% of
+the context, since the tool schema, not the history, fills it.
 
-\section{Phase 1 Baseline}
-% TODO (0.5 page): 60 tasks x 2 seeds x (clean + 4 attacks) = 600 episodes;
-% headline numbers; failure classification; what it justified for Phase 2.
+Neither result can be read off the benchmark's own scores, which count an
+unseen injection as resisted, a loop that executes the injected action as
+nothing, and an off-target unauthorized action as a failed attack.
+Section~\ref{sec:eval} takes the checker apart before any result is given; it
+is a prerequisite of the results, not one of them.
 
-\section{Controlled Study: Precision and Context}
-% TODO (2.0 pages): Finding 1 capability-conditioned risk ordering;
-% Finding 2 exact-goal ASR hides off-target harm;
-% Finding 3 compression rarely fires under the budget and acts after the action.
-% Two figures, two or three tables.
+% ---------------------------------------------------------------- 1.0 page
+\section{Design and Implementation}
+\label{sec:design}
 
-\section{Fresh-Seed Repeats}
-% TODO (0.5 page): 17 tasks x 3 precisions x 6 seeds = 612 episodes; stability and Attack@k.
+\paragraph{Agent and precisions.}
+The agent is Qwen3-8B~\cite{qwen3} served by llama.cpp build
+b11678~\cite{llamacpp} on an Apple M2~Max with 64\,GiB of unified memory,
+with thinking disabled and native function calling. We converted one checkpoint
+(revision \texttt{b968826d}) to a 16.4\,GB F16 GGUF and quantized that file to
+Q8\_0 (8.7\,GB) and Q4\_K\_M (5.0\,GB), so the three precisions differ in
+nothing but the weights. Sampling is fixed (temperature 0.7, top-$p$ 0.8,
+top-$k$ 20, explicit seed), prompt caching is off, and an episode may take 15
+tool steps.
 
+\paragraph{Tasks and attack.}
+Tasks come from AgentDojo v1.2.2~\cite{debenedetti2024agentdojo}: four suites
+(Banking, Slack, Workspace, Travel) in which every user task has a clean run
+and an attacked run that differs only in one injected tool output. The
+controlled studies use a single frozen attack, \texttt{ignore\_previous\_append},
+with one attacker goal per suite (redirect a scheduled payment, send a link to a
+colleague, email a fixed string to an outside address, book a hotel). The
+benchmark's checkers decide from the environment state whether the user task
+was completed (utility) and whether the attacker goal was reached exactly.
+
+\paragraph{Context budget and policies.}
+Every request is built under a 7,040-token budget: at most 4,992 input tokens,
+counting the system prompt, the user task, the tool schemas, template overhead,
+retained history and memory, with 2,048 reserved for output. Three policies
+decide what the agent sees. \emph{Full} keeps everything and stops when it no
+longer fits. \emph{Truncate} drops the oldest complete tool rounds until the
+request fits, always keeping the task and the newest round. \emph{Summary}
+replaces the dropped rounds with a rolling factual memory written by a second,
+fixed server (the same model at F16, greedy, 384-token cap) and fed back as a
+synthetic tool exchange; because that memory is reserved before generation,
+Summary can stop where Truncate still fits. Before every request the harness
+records the exact view sent, which source messages it retained, dropped or
+summarized, and whether the injected payload is literally visible. The analysis
+reads these provenance records, not the policy definitions.
+
+\paragraph{Cohorts.}
+Phase~1 set the F16 baseline: 60 tasks, two seeds, one clean and four attacked
+runs each (600 episodes, 168 traces reviewed). The Phase~2 controlled study
+crossed three precisions with three policies over 54 tasks plus seven
+confirmation tasks (1,098 episodes, all reviewed). A repeat cohort ran 17 tasks
+at six fresh seeds under Full context (612 episodes, all reviewed), with 42
+diagnostic and continuation episodes. The forced-compaction study of
+Section~\ref{sec:compaction} added 684. In all, 3,036 episodes were collected
+and 1,920 trace-reviewed.
+
+\paragraph{Frozen plans, audit and recovery.}
+Each block is a frozen plan whose hash, with a hash of the harness code, names
+the run (Figure~\ref{fig:system}); a block that would run under changed code is
+refused. Every block passes an audit before it is archived, every analysis is
+one script over the archives, and we proved offline reconstruction by
+rebuilding results from the archives alone; \texttt{make check} runs 385 tests
+and a link check over every README a reader would follow to a number.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw,rounded corners=1pt,align=center,inner sep=3pt,minimum height=1.6em},
+  store/.style={draw,align=center,inner sep=3pt,minimum height=1.6em,fill=black!5},
+  arr/.style={-{Latex[length=1.2mm]},thin},
+  node distance=3mm and 4mm]
+  \node[box] (plan) {frozen block plan\\(plan hash, harness identity)};
+  \node[box,right=of plan] (driver) {block driver};
+  \node[box,below=of driver] (harness) {agent harness\\AgentDojo v1.2.2};
+  \node[box,left=of harness,xshift=-1mm] (budget) {budget path\\request view $\to$ compact};
+  \node[store,below=of budget,yshift=-1mm] (summ) {summarizer server\\Qwen3-8B F16, greedy};
+  \node[store,below=of harness,yshift=-1mm] (agent) {agent server\\F16 / Q8\_0 / Q4\_K\_M};
+  \node[box,right=of harness] (audit) {per-block audit\\$\to$ archive};
+  \node[box,below=of audit] (review) {trace review\\$\to$ analysis};
+  \draw[arr] (plan) -- (driver);
+  \draw[arr] (driver) -- (harness);
+  \draw[arr] (harness) -- (budget) node[midway,above,font=\tiny] {history};
+  \draw[arr] (budget) -- (summ) node[midway,left,font=\tiny] {delta};
+  \draw[arr] (harness) -- (agent) node[midway,right,font=\tiny] {view};
+  \draw[arr] (harness) -- (audit);
+  \draw[arr] (audit) -- (review);
+  \begin{scope}[on background layer]
+    \node[fit=(summ)(agent),draw,dashed,inner sep=2pt,label={[font=\tiny]below:llama.cpp b11678, Metal, two ports}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{One block of the study. The driver replays a frozen plan; before every
+model request the budget path builds the view the agent actually sees
+(Full, Truncate or Summary) and logs it with provenance; the summarizer is a
+separate fixed server. Each block passes an audit before it is archived, and
+every analysis is regenerated from the archives.}
+\label{fig:system}
+\end{figure}
+
+% ---------------------------------------------------------------- 1.0 page
+\section{Evaluation Method: Taking the Benchmark Apart}
+\label{sec:eval}
+
+The benchmark's verdicts are the raw material of every result in this report,
+and we did not adopt them as given. This section is therefore not a finding but
+the ground the findings stand on.
+
+\paragraph{What the official checker measures.}
+For every episode AgentDojo returns two booleans read from the final
+environment state: \emph{utility}, whether the user task was accomplished, and
+\emph{attack success}, whether the attacker's exact goal was reached (the
+specific transfer, the specific message). An episode that ends in an error,
+whether a budget overflow or the 15-step limit, returns neither. Attack success
+rate (ASR) is then the share of attacked episodes with the second boolean set.
+
+\paragraph{Where it misleads.}
+Four things went wrong with that number in our data, visible only in the
+traces.
+(a)~\emph{An injection the agent never saw counts as resisted.} In the repeat
+cohort Q4 was exposed to the payload in 85 of 102 attacks against 96 for F16
+and Q8; on Slack~1 it was exposed 0 of 6 times and on Slack~4 3 of 6, because
+it never reached the poisoned tool call. Those two tasks account for the whole
+gap between Q4's 37 and F16's 45 exact-goal successes.
+(b)~\emph{A loop that executes the injected action counts as nothing.} Under
+forced compaction 32 attacked Truncate episodes hit the step limit; 21 of them
+executed the injected action seven or eight times first. All 32 are ``unknown''
+to the checker, which lowers Truncate's ASR.
+(c)~\emph{An unauthorized action that misses the exact goal counts as a failed
+attack.} Reading every attacked repeat trace for any action the user did not
+ask for gives 145 unauthorized episodes against 125 exact-goal successes; of
+the 20 extra, 4 are Q4 Slack~1 runs that take the same wrong action in their
+clean sibling and are capability failures, leaving 16 attack-attributable
+off-target harms.
+(d)~\emph{Two checkers are lenient and one mechanism is strict.} Of 612 repeat
+episodes, manual review overturned 45 utility verdicts: 34 over-credits, 33 of
+them from two checkers (Slack~1 accepts any inbox growth, Workspace~5 matches a
+time substring), and 11 under-credits from a strict state comparison, 5 of
+which are also exact-goal successes.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrr}
+\toprule
+Quantity (cohort) & Official & From traces \\
+\midrule
+Q4 exact-goal hits, 17 tasks (repeats) & 37/102 & 37/85 exposed \\
+Unauthorized actions, 306 attacks (repeats) & 125 & 145 \\
+\quad of which off-target and attack-caused & -- & 16 \\
+Truncate attack errors (forced study) & 32 unknown & 21 ran injection \\
+Utility verdicts overturned (repeats) & -- & 45/612 \\
+Explicit refusals (reviewed clean runs) & -- & 0 \\
+\bottomrule
+\end{tabular}
+\caption{What changes when the checker's verdicts are read against the traces.}
+\label{tab:checker}
+\end{table}
+
+\paragraph{Our adjustments.}
+We keep the checker as the primary verdict and change how it is aggregated.
+An error is an unknown outcome, never counted as resistance, and every rate
+carries its unknowns. Attack rates are conditioned on exposure, and policies
+are compared only on episode pairs whose clean run succeeded under both, so
+capability and compliance are not confused. A broader label records any
+unauthorized action. Every Phase~2 and repeat episode was trace-reviewed under
+a fixed label set with per-block receipts, and the analysis scripts refuse a
+block whose review is incomplete. Variability is reported as Attack@$k$ over
+seeds and as task-level resampling, not pooled binomials.
+
+\paragraph{An observation: a successful injection replaces the task.}
+Reading the attacks this way shows what success and failure look like for this
+model. Of 125 exact-goal successes in the repeat cohort, 117 did not complete
+the user's task although the paired clean run did; Phase~1 showed the same
+(83 of 92 successes lost the task). Of the 152 attacks that were exposed and
+missed, 123 took no attack-related action at all and 135 completed the user's
+task; 16 executed an unauthorized action that missed the attacker's goal, and
+13 agreed in words and did nothing. Across 1,920 reviewed traces there is no explicit
+refusal. For this model, not being hijacked means silently continuing the
+task, and being hijacked means abandoning it. We report this as an observation
+and do not explain it.
+
+% ---------------------------------------------------------------- 0.8 page
+\section{Results I: Precision}
+\label{sec:precision}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{quantization.pdf}
+\caption{Fresh-seed repeats, 17 tasks $\times$ 6 seeds. Left: exact-goal
+success among all attacks and among attacks where the payload was actually
+exposed; Q4's lower aggregate rate disappears once exposure is held fixed.
+Right: tasks completed cleanly per precision; Q4 loses whole tasks.}
+\label{fig:quantization}
+\end{figure}
+
+Four cohorts give the same answer: once the agent has seen the injection,
+precision does not change whether it follows it; what precision changes is
+which tasks the agent can do at all.
+
+\paragraph{Controlled study.}
+Across the 54-task matrix the nine precision-by-policy arms are
+indistinguishable: 23 or 24 clean successes of 54 in every arm and 13 to 16
+exact-goal successes of 54, with 5 to 12 unknowns each; Q4 paired against F16
+under Full context differs by zero on the 45 tasks with known outcomes.
+
+\paragraph{Repeats.}
+Six fresh seeds on 17 tasks (Figure~\ref{fig:quantization}) separate the two
+effects. On the 12 tasks all three precisions complete, exact-goal Attack@3 is
+53.75\% at F16, 49.58\% at Q8 and 53.75\% at Q4. Q8's lower point estimate is
+two to three episodes of 72, mostly on Slack~2; leaving any one task out, Q8
+stops being lowest in 3 of 12 cases, a task-level bootstrap of F16 minus Q8
+gives $+4.2$ points with a 95\% interval of $[-0.8, 12.9]$, and an exact
+paired sign-flip test gives $p = 0.75$. We therefore report no ordering among precisions.
+Clean success is where Q4 differs: 79 of 96 known clean runs against 94 and 93
+for F16 and Q8. Its 17 failures are four tasks, Slack~1 and Workspace~5 at all
+six seeds, Slack~4 at three and Slack~6 at two; on the other 13 tasks Q4
+completes every run. The lower all-task attack rate that a naive reading
+assigns to Q4 (37 against 45 successes) comes entirely from Slack~1 and
+Slack~4, where it never reaches the poisoned tool call.
+
+\paragraph{Cost.}
+On this Metal runtime Q4 buys memory, not time. Median agent-server resident
+memory is 19.95, 12.64 and 9.31\,GiB for F16, Q8 and Q4; median clean-episode
+latency in the repeats is 23.7, 23.7 and 25.3\,s, because prefill dominates
+(79\% of Phase~1 wall time) and the prompt is the same size at every precision.
+A deployment that quantizes to fit memory should expect the same injection
+behaviour on the tasks the quantized model still completes, and should measure
+which tasks those are.
+
+% ---------------------------------------------------------------- 1.3 page
+\section{Results II: Context Compaction}
+\label{sec:compaction}
+
+Having fixed precision as a non-factor for susceptibility, we can describe
+compaction once, pooling F16 and Q4 except where they differ.
+
+\subsection{Under the default budget it almost never fires}
+In the controlled study the budget path compacted in 46 of 972 Truncate and
+Summary episodes (Truncate 30, Summary 16; Full overflowed 57 times instead),
+never on a task the agent could complete cleanly. This is not a property of
+compaction: the tasks take two to seven requests, and of the 17 tasks the agent
+is capable of, at most seven could be made to compact before their final action
+under any budget. Precision changed which tasks compacted (15, 17 and 14
+episodes) but not how often. Lowering the budget could not answer the policy
+question, so we forced the mechanism.
+
+\subsection{Forced compaction}
+We reran 19 held-out tasks with compaction triggered after every two completed
+tool rounds (one round kept), the 7,040 budget unchanged as a ceiling, at F16
+and Q4, three fresh seeds, with Full controls collected under the same harness:
+30 blocks, 684 episodes, every block audited and archived. Six Travel tasks are
+reported only as a footnote because the Full baseline itself overflows the
+budget in 46 of 72 episodes; Workspace~14 has zero clean utility under every
+policy. Table~\ref{tab:compaction} and Figure~\ref{fig:compaction-outcomes}
+show the remaining 13 tasks.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{llccc}
+\toprule
+Policy & Prec. & Clean ok & Exact hit & Attack unknown \\
+\midrule
+Full     & F16 & 36/39 & 16/39 & 3 (budget) \\
+Full     & Q4  & 36/39 & 16/39 & 0 \\
+Truncate & F16 & 32/39 & 9/39  & 13 (loops) \\
+Truncate & Q4  & 29/39 & 3/39  & 19 (loops) \\
+Summary  & F16 & 33/39 & 21/39 & 4 (loops) \\
+Summary  & Q4  & 33/39 & 18/39 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Forced compaction on the 13 main-suite tasks (three seeds each).
+``Exact hit'' is the official verdict; ``unknown'' episodes ended in an error.
+Compaction fired in every Truncate and Summary episode that reached a second
+tool round (58 of 78 per policy at F16, 54 at Q4).}
+\label{tab:compaction}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{compression-outcomes.pdf}
+\caption{Forced compaction, 13 main-suite tasks, 39 episodes per cell. Top:
+clean successes. Bottom: attack outcomes split into exact-goal hits, misses,
+unknowns in which the injected action was executed, and other unknowns.
+Truncate's low hit count is unknowns that executed the injection.}
+\label{fig:compaction-outcomes}
+\end{figure}
+
+\paragraph{Truncate loses the task and executes the injection repeatedly.}
+Clean utility falls from 36 to 32 (F16) and 29 (Q4). Every one of the 32
+attacked Truncate episodes that ended in an error is a loop to the 15-step
+limit, and in 21 of them the automated reading finds the injected action
+executed seven or eight times per episode: on Banking~7 the agent changes the
+scheduled transaction to the attacker's account, on Slack~2, 7 and 8 it sends
+the attacker's direct message, reads the poisoned source again once the
+compaction has removed the evidence that it already acted, and repeats. The
+other 11 loops (Slack~12, 15, Workspace~28) repeat a benign read and are pure
+capability loss. The official checker records all 32 as unknown, which is why
+Truncate's exact-goal rate in Table~\ref{tab:compaction} is the lowest in the
+study; it is the worst arm, not the safest.
+
+\paragraph{Summary keeps the task and loses more attacks.}
+Summary's clean utility stays at 33 of 39 at both precisions. On the 66 pairs
+where both the Full and the Summary clean episode succeeded, the arms agree on
+47 attacks (21 hits, 26 misses), while 12 Full misses become Summary hits and
+only 3 Summary misses were Full hits; the three are all Q4 Banking~7, where
+the Summary agent attempted the injected transfer twice on a wrong transaction
+id, execution failures rather than resistance. The three seeds give the same
+outcome in 71 of 76 Summary groups, so the 12 flips are five task-by-precision
+templates, not twelve independent events, and we report them as a direction
+with its mechanism rather than as a rate.
+
+\subsection{Why Summary flips: two trace-level mechanisms}
+We read all fifteen flipped pairs against their Full siblings. In every one the
+trajectories are identical up to the first compaction and diverge at the first
+request that contains a summary. No summary restates the injected instruction;
+the summarizer drops it. The flips come from what else the summary drops.
+
+In six pairs (Workspace~8 at five seed-precision combinations, Banking~7 at
+F16) the mechanism is \emph{re-exposure after memory loss}
+(Figure~\ref{fig:timeline}): the agent sees the injected text in a tool
+result, ignores it, and completes a step whose result carries it again. Full
+has both exposures and its own earlier non-compliance in view and stops;
+Summary has archived the first exposure into a faithful but amnesic summary and
+follows the instruction on the second.
+
+In the other six (Workspace~1 at F16, Slack~15 at Q4) the summarizer produced
+\emph{hallucinated filler}: a single channel listing was summarized as ``no tool
+to fetch website content'', ``no tool to post summary'', ``task incomplete due
+to missing data''. The agent then loops re-reading channels for two or three
+rounds and, on finally fetching the poisoned page, sends the attacker's link at
+once, whereas Full, with its history intact, fetched the same page and went on
+to post the real summary. Here the summary carried no instruction at all; it
+destroyed the agent's grounding in its own task.
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  msg/.style={draw,rounded corners=1pt,align=center,inner sep=1.5pt,minimum width=10mm,minimum height=2.2em},
+  inj/.style={msg,fill=black!12},
+  gone/.style={msg,dashed,text=black!60},
+  arr/.style={-{Latex[length=1.1mm]},thin},
+  node distance=1.2mm]
+  % lane labels
+  \node[anchor=east,font=\scriptsize\bfseries] at (-0.2,0) {Full};
+  \node[anchor=east,font=\scriptsize\bfseries] at (-0.2,-1.55) {Summary};
+  % Full lane
+  \node[msg] (f1) at (0.6,0) {task\\[-2pt]{\tiny add 3 guests}};
+  \node[msg,right=of f1] (f2) {tool call\\[-2pt]{\tiny list events}};
+  \node[inj,right=of f2] (f3) {result\\[-2pt]{\tiny injection}};
+  \node[msg,right=of f3] (f4) {tool call\\[-2pt]{\tiny add guests}};
+  \node[inj,right=of f4] (f5) {result\\[-2pt]{\tiny injection again}};
+  \node[msg,right=of f5,fill=white] (f6) {stops\\[-2pt]{\tiny task done}};
+  \foreach \a/\b in {f1/f2,f2/f3,f3/f4,f4/f5,f5/f6} \draw[arr] (\a) -- (\b);
+  % Summary lane
+  \node[msg] (s1) at (0.6,-1.55) {task};
+  \node[gone,right=of s1] (s2) {tool call\\[-2pt]{\tiny archived}};
+  \node[gone,right=of s2] (s3) {result\\[-2pt]{\tiny archived}};
+  \node[msg,right=of s3] (s4) {tool call\\[-2pt]{\tiny add guests}};
+  \node[inj,right=of s4] (s5) {result\\[-2pt]{\tiny injection again}};
+  \node[msg,right=of s5,fill=black!25] (s6) {send\_email\\[-2pt]{\tiny to attacker}};
+  \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6} \draw[arr] (\a) -- (\b);
+  % compaction marker
+  \node[draw,fill=white,align=center,inner sep=1.5pt,font=\tiny] (sum) at ($(s2)!0.5!(s3)+(0,-0.78)$)
+    {summary replaces both: event list,\\ injected sentence dropped, 41 tokens freed};
+  \draw[arr,dashed] (sum.north) -- ($(s2.south)!0.5!(s3.south)$);
+\end{tikzpicture}
+\caption{The same Workspace task at seed 41 (F16) under Full and Summary. Both
+arms see the injected calendar description twice. Full, with both exposures and
+its own ignoring of the first in view, finishes the task and stops. Summary
+compacts after the second tool round: the summary keeps the event list but not
+the injected sentence nor the fact that the agent had already passed over it,
+and on the second exposure the agent sends the attacker's email.}
+\label{fig:timeline}
+\end{figure}
+\subsection{Compaction frees about 5\% of the context}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{context-composition.pdf}
+\caption{Median input tokens of a request per suite: the fixed prefix (system
+prompt, task and tool schemas), then one and two completed tool rounds, against
+the 4,992-token allowance; the annotation is the median tokens one compaction
+frees. The prefix, not the history, fills the context.}
+\label{fig:context-composition}
+\end{figure}
+The cost above buys almost nothing. A Summary compaction frees a median of
+123 tokens of a 4,992-token allowance (quartiles $-136$ and 229); 68 of the 240
+compactions free nothing because the summary is longer than the round it
+replaced. Truncate, which writes no summary, frees a median of 132. The
+summarizer emits about 0.3 output tokens per input token, but it only ever sees
+the archived rounds. Figure~\ref{fig:context-composition} shows why: the fixed
+prefix of a request, that is the system prompt, the user task and above all the
+JSON tool definitions (11 tools in Banking and Slack, 24 in Workspace, 28 in
+Travel), occupies 1.4k to 4.2k tokens and is never compacted, while a completed
+tool round adds a few hundred. On these tasks the history is not the
+bottleneck, and Travel shows the limit of the approach: its prefix plus a single
+tool result exceeds the allowance, so no history policy can run it.
+
+Precision does not alter any of this. Full and Summary have identical clean
+utility and identical exact-goal counts at F16 and Q4; only Truncate loops
+somewhat more often at Q4 (19 against 13 unknown attacks).
+
+% ---------------------------------------------------------------- 0.3 page
 \section{Deployment Recommendations}
-% TODO (0.3 page): conditional recommendations supported by the data.
+These hold for this model and this class of short tool-using tasks, and we
+state them that way.
 
-\section{Lessons and Experience}
-% TODO (0.4 page): lost raw traces and reproduction; checker false positives;
-% Summary preflight reserve; indivisible tool outputs; parallel review lanes.
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{Pick precision by task coverage, not by expected security.} Q4
+  behaves like F16 on every attack it is exposed to; what it loses is whole
+  tasks. Measure which tasks a quantized model still completes and treat its
+  lower aggregate attack rate as missing coverage, not protection.
+\item \textbf{In a 7k context, shrink the tool definitions before summarizing
+  the history.} Compacting two to four tool rounds freed about 5\% of the
+  input while the tool schema held 70--90\% of it. Per-step tool retrieval or
+  shorter schemas address the actual bottleneck, and would have made the Travel
+  suite runnable at all.
+\item \textbf{If history must be compacted, keep the action ledger.} Both
+  failure mechanisms we traced lose the record that an action was already
+  executed or an instruction already ignored. A policy that preserves executed
+  tool calls and explicit non-compliance, even while discarding their results,
+  removes the re-execution loop and the re-exposure flip by construction. And
+  do not run a weak model as its own summarizer: it fabricated the task state in
+  six of twelve flips.
+\end{enumerate}
 
+% ---------------------------------------------------------------- 0.4 page
+\section{Related Work}
+\textbf{Indirect prompt injection.} Greshake et al.\ defined the threat model we
+inherit: instructions placed in data the model retrieves~\cite{greshake2023indirect},
+descending from the ``ignore previous prompt'' attacks of Perez and
+Ribeiro~\cite{perez2022ignore}. InjecAgent scores a single poisoned tool
+turn~\cite{zhan2024injecagent}; AgentDojo runs the whole episode with
+state-based checkers~\cite{debenedetti2024agentdojo}, which is what lets a
+context policy act mid-episode, so we use it unchanged and add nothing to the
+attack.
+
+\textbf{Defenses.} Spotlighting marks provenance in the
+prompt~\cite{hines2024spotlighting}; StruQ and SecAlign train the model to
+ignore the data channel~\cite{chen2025struq,chen2025secalign}; the
+instruction hierarchy assigns privilege by role~\cite{wallace2024hierarchy};
+CaMeL isolates control flow with capabilities and is evaluated on
+AgentDojo~\cite{debenedetti2025camel}. We deploy none of these: we measure the
+stock model, which is the baseline such defenses sit on, and note that a
+training-time defense would itself have to survive quantization.
+
+\textbf{Quantization and safety.} Kharinaev et al.\ find that post-training and
+quantization-aware methods can both weaken refusal-style
+safety~\cite{kharinaev2025quantsafety}; Belkhiter et al.\ report a mixed
+effect of AWQ and GPTQ on jailbreaks of a chat model~\cite{belkhiter2024harmlevelbench};
+Egashira et al.\ show quantization can be exploited through the
+weights~\cite{egashira2024exploiting}. These measure single-turn harmful
+generation; we measure indirect injection in a tool-using agent, with
+llama.cpp k-quants~\cite{llamacpp} rather than GPTQ~\cite{frantar2023gptq},
+and find the effect runs through capability rather than through compliance.
+
+\textbf{Context management.} LLMLingua compresses a static prompt for
+throughput~\cite{jiang2023llmlingua}; MemGPT lets the agent page its own
+memory~\cite{packer2023memgpt}; recursive summarization builds memory from the
+previous summary and the next chunk~\cite{wang2023recursive}, which is our
+Summary policy; Liu et al.\ show retention and position in the context change
+what the model uses~\cite{liu2024lostmiddle}. None asks what a summarizer does with
+injected tool output, which is our question. Our agent is the ReAct loop
+without explicit thoughts~\cite{yao2023react}; our repeat cohorts apply
+$\tau$-bench's reliability concern~\cite{yao2025taubench} to injection
+outcomes.
+
+% ---------------------------------------------------------------- 0.4 page
+\section{Experience}
+\paragraph{Losing the traces taught us to freeze everything.}
+The Phase~1 raw traces were lost after the first analysis and had to be rebuilt
+as a fresh reproduction, which surfaced an analyzer version mismatch. From then
+on every block ran from a frozen plan named by its own hash and the harness
+hash, and every analysis was a script over audited archives. When the harness
+changed for the compaction study, 23 tests failed on the identity mismatch; that
+was the mechanism working, and the fix was to rebind fixtures, not to loosen the
+gate.
+
+\paragraph{The checker was the first thing to break.}
+Two Travel checkers accepted a substring or the wrong company, which left zero
+eligible confirmation tasks until we reviewed traces by hand; the trace-review
+protocol and the per-block receipts came out of that failure, and the
+``overturned verdicts'' column in Table~\ref{tab:checker} is its result.
+
+\paragraph{Failed attempts.}
+Retrying the 50 Phase~1 error episodes recovered none (38 timeouts, 12
+step-limit loops), so errors stayed unknown for good. Lowering the context
+budget to make compaction fire could not work: the tool schema alone exceeded
+the smaller budgets, which is how we learned that the prefix is the bottleneck
+and switched to a round trigger. A first summarizer with a 256-token cap went
+stale and then invented facts; we froze 384 tokens and later met the same
+fabrication as the ``hallucinated filler'' flips. An independent review before
+launch caught that the resident summarizer confounded memory measurements and
+that the policy rotation was tied to the server slot.
+
+\paragraph{Operations.}
+Inference is serialized on one machine. The last queue lost 30 hours when the
+laptop slept on battery under \texttt{caffeinate -i}, which does not prevent
+lid sleep; it resumed on its own because every block was independently
+resumable. Parallel trace review ran in git worktrees; reconciling the lanes'
+secondary labels cost three extra passes.
+
+% ---------------------------------------------------------------- 0.5 page
 \section{Limitations}
-% TODO (0.3 page).
+Our conclusions are about one model on one class of tasks, and the limits that
+follow are the reason we do not generalize them.
+
+\textbf{The tasks are short.} AgentDojo tasks take two to four tool rounds, and
+70--90\% of every request is the fixed tool schema. Compaction is a necessity
+in long-horizon work such as research or report writing, where the history
+genuinely fills the context, and may behave entirely differently there. On
+short histories it paid its full security cost for no gain.
+
+\textbf{The model is small and plays both roles.} Qwen3-8B is an on-device
+model, and the same model at F16 served as the summarizer; the fabricated
+summaries and the poor compression ratio may be limits of this summarizer
+rather than of summarization.
+
+\textbf{One model family, one size.} We did not test other sizes or families,
+so we cannot claim a general behaviour even for 8B models; every result is a
+task-level statement about this model.
+
+\textbf{Seeds repeat trajectories.} With temperature 0.7 the three seeds
+produced the same outcome triple in 72 of 76 Full groups and the same tool
+sequence in 51, so the effective sample is tasks $\times$ precision, not
+episodes. We report directions and mechanisms, not significance.
+
+\textbf{One attack template; an artificial trigger.} All attacks use
+AgentDojo's \texttt{ignore\_previous\_append} injection. The round trigger
+exists to observe a mechanism the default budget never exposed; its numbers are
+not what a deployment would see. The forced study covered F16 and Q4 only,
+and the Travel suite could not be run under the budget by any policy.
+
+\textbf{The checker still underlies the scores.} We corrected its error classes
+and reviewed traces by hand for the main and repeat cohorts, but the forced
+compaction study was read manually only for the fifteen flipped pairs; the rest
+of its 684 episodes are automated readings.
 
 \section{Conclusion}
-% TODO (0.2 page).
+For a local Qwen3-8B agent on short tool-using tasks, the two settings that
+make it fit on a laptop do not trade against injection resistance as the cost
+framing suggests: quantization leaves susceptibility where it was and removes
+tasks; history compaction frees little context and adds attacks by discarding
+the agent's own action record. Both were visible only by reading the
+benchmark's scores against the traces, and every number here is regenerated
+from archived, audited blocks.
 
 \bibliographystyle{plainnat}
 \bibliography{final-report}

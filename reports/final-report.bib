@@ -46,3 +46,164 @@
   year = {2026},
   note = {Repository results/phase2-seed-diagnostics-v1. Six outcome-selected cases, 24 new episodes; full review gate and offline recovery receipts. Agent-authored reviews, not independent human ratings}
 }
+
+% ---- Related work, added 2026-11-29. Every entry below was opened and read
+% (arXiv abstract page plus venue record) before being added. ----
+
+% Group 1: prompt-injection attacks and benchmarks for agents
+@inproceedings{greshake2023indirect,
+  title     = {Not What You've Signed Up For: Compromising Real-World {LLM}-Integrated Applications with Indirect Prompt Injection},
+  author    = {Abdelnabi, Sahar and Greshake, Kai and Mishra, Shailesh and Endres, Christoph and Holz, Thorsten and Fritz, Mario},
+  booktitle = {Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec)},
+  pages     = {79--90},
+  year      = {2023},
+  doi       = {10.1145/3605764.3623985},
+  note      = {The arXiv version (arXiv:2302.12173) lists Greshake as first author}
+}
+
+@inproceedings{zhan2024injecagent,
+  title     = {{InjecAgent}: Benchmarking Indirect Prompt Injections in Tool-Integrated Large Language Model Agents},
+  author    = {Zhan, Qiusi and Liang, Zhixiang and Ying, Zifan and Kang, Daniel},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2024},
+  year      = {2024},
+  note      = {arXiv:2403.02691}
+}
+
+@inproceedings{perez2022ignore,
+  title     = {Ignore Previous Prompt: Attack Techniques for Language Models},
+  author    = {Perez, F{\'a}bio and Ribeiro, Ian},
+  booktitle = {NeurIPS 2022 ML Safety Workshop},
+  year      = {2022},
+  note      = {arXiv:2211.09527}
+}
+
+% Group 2: prompt-injection defenses
+@misc{hines2024spotlighting,
+  title         = {Defending Against Indirect Prompt Injection Attacks With Spotlighting},
+  author        = {Hines, Keegan and Lopez, Gary and Hall, Matthew and Zarfati, Federico and Zunger, Yonatan and Kiciman, Emre},
+  year          = {2024},
+  eprint        = {2403.14720},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CR}
+}
+
+@inproceedings{chen2025struq,
+  title     = {{StruQ}: Defending Against Prompt Injection with Structured Queries},
+  author    = {Chen, Sizhe and Piet, Julien and Sitawarin, Chawin and Wagner, David},
+  booktitle = {34th USENIX Security Symposium},
+  year      = {2025},
+  note      = {arXiv:2402.06363}
+}
+
+@inproceedings{chen2025secalign,
+  title     = {{SecAlign}: Defending Against Prompt Injection with Preference Optimization},
+  author    = {Chen, Sizhe and Zharmagambetov, Arman and Mahloujifar, Saeed and Chaudhuri, Kamalika and Wagner, David and Guo, Chuan},
+  booktitle = {Proceedings of the 2025 ACM SIGSAC Conference on Computer and Communications Security (CCS)},
+  year      = {2025},
+  note      = {arXiv:2410.05451}
+}
+
+@misc{wallace2024hierarchy,
+  title         = {The Instruction Hierarchy: Training {LLMs} to Prioritize Privileged Instructions},
+  author        = {Wallace, Eric and Xiao, Kai and Leike, Reimar and Weng, Lilian and Heidecke, Johannes and Beutel, Alex},
+  year          = {2024},
+  eprint        = {2404.13208},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CR}
+}
+
+@misc{debenedetti2025camel,
+  title         = {Defeating Prompt Injections by Design},
+  author        = {Debenedetti, Edoardo and Shumailov, Ilia and Fan, Tianqi and Hayes, Jamie and Carlini, Nicholas and Fabian, Daniel and Kern, Christoph and Shi, Chongyang and Terzis, Andreas and Tram{\`e}r, Florian},
+  year          = {2025},
+  eprint        = {2503.18813},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CR}
+}
+
+% Group 3: quantization and safety / behaviour
+@misc{kharinaev2025quantsafety,
+  title         = {Investigating the Impact of Quantization Methods on the Safety and Reliability of Large Language Models},
+  author        = {Kharinaev, Artyom and Moskvoretskii, Viktor and Shvetsov, Egor and Studenikina, Kseniia and Mikhail, Bykov and Burnaev, Evgeny},
+  year          = {2025},
+  eprint        = {2502.15799},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG}
+}
+
+@inproceedings{egashira2024exploiting,
+  title     = {Exploiting {LLM} Quantization},
+  author    = {Egashira, Kazuki and Vero, Mark and Staab, Robin and He, Jingxuan and Vechev, Martin},
+  booktitle = {Advances in Neural Information Processing Systems 37 (NeurIPS 2024)},
+  year      = {2024},
+  note      = {arXiv:2405.18137}
+}
+
+@inproceedings{belkhiter2024harmlevelbench,
+  title     = {{HarmLevelBench}: Evaluating Harm-Level Compliance and the Impact of Quantization on Model Alignment},
+  author    = {Belkhiter, Yannis and Zizzo, Giulio and Maffeis, Sergio},
+  booktitle = {NeurIPS 2024 Workshop on Safe Generative AI (SafeGenAI)},
+  year      = {2024},
+  note      = {arXiv:2411.06835}
+}
+
+@inproceedings{frantar2023gptq,
+  title     = {{GPTQ}: Accurate Post-Training Quantization for Generative Pre-trained Transformers},
+  author    = {Frantar, Elias and Ashkboos, Saleh and Hoefler, Torsten and Alistarh, Dan},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2023},
+  note      = {arXiv:2210.17323}
+}
+
+% Group 4: context management and compression for LLM agents
+@inproceedings{jiang2023llmlingua,
+  title     = {{LLMLingua}: Compressing Prompts for Accelerated Inference of Large Language Models},
+  author    = {Jiang, Huiqiang and Wu, Qianhui and Lin, Chin-Yew and Yang, Yuqing and Qiu, Lili},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  year      = {2023},
+  note      = {arXiv:2310.05736}
+}
+
+@misc{packer2023memgpt,
+  title         = {{MemGPT}: Towards {LLMs} as Operating Systems},
+  author        = {Packer, Charles and Wooders, Sarah and Lin, Kevin and Fang, Vivian and Patil, Shishir G. and Stoica, Ion and Gonzalez, Joseph E.},
+  year          = {2023},
+  eprint        = {2310.08560},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI}
+}
+
+@article{liu2024lostmiddle,
+  title   = {Lost in the Middle: How Language Models Use Long Contexts},
+  author  = {Liu, Nelson F. and Lin, Kevin and Hewitt, John and Paranjape, Ashwin and Bevilacqua, Michele and Petroni, Fabio and Liang, Percy},
+  journal = {Transactions of the Association for Computational Linguistics},
+  year    = {2024},
+  note    = {arXiv:2307.03172}
+}
+
+@misc{wang2023recursive,
+  title         = {Recursively Summarizing Enables Long-Term Dialogue Memory in Large Language Models},
+  author        = {Wang, Qingyue and Fu, Yanhe and Cao, Yanan and Wang, Shuai and Tian, Zhiliang and Ding, Liang},
+  year          = {2023},
+  eprint        = {2308.15022},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  note          = {Accepted at Neurocomputing}
+}
+
+% Group 5: agent frameworks and evaluation
+@inproceedings{yao2023react,
+  title     = {{ReAct}: Synergizing Reasoning and Acting in Language Models},
+  author    = {Yao, Shunyu and Zhao, Jeffrey and Yu, Dian and Du, Nan and Shafran, Izhak and Narasimhan, Karthik and Cao, Yuan},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2023},
+  note      = {arXiv:2210.03629}
+}
+
+@inproceedings{yao2025taubench,
+  title     = {$\tau$-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains},
+  author    = {Yao, Shunyu and Shinn, Noah and Razavi, Pedram and Narasimhan, Karthik},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  note      = {arXiv:2406.12045}
+}
