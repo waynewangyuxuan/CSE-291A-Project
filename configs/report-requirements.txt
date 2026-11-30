@@ -1,3 +1,26 @@
+# Report plotting and checking environment, fully pinned: the final-report figures
+# are byte-stable only with these exact versions (fonttools subsets the embedded
+# Times New Roman; a different release changes the PDF bytes, not the picture).
+# Installed by: make phase1-report-setup
+contourpy==1.4.0
+cycler==0.12.1
+flatbuffers==25.12.19
+fonttools==4.68.0
+kiwisolver==1.5.1
 matplotlib==3.11.2
+networkx==3.7
+numpy==2.5.4
+onnxruntime==1.32.0
+packaging==26.3
+pillow==13.0.0
+protobuf==7.36.2
+psutil==7.2.2
+pymupdf-layout==2.2
+pymupdf4llm==2.2
 pymupdf==2.2
+pyparsing==3.3.3
 pypdf==7.1.1
+python-dateutil==4.0.0
+pyyaml==6.0.4
+tabulate==0.10.0
+tzdata==2026.6
