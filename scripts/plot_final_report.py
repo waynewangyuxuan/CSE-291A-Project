@@ -29,6 +29,10 @@ POLICIES = ("full", "truncate", "summary")
 POLICY_LABELS = {"full": "Full", "truncate": "Truncate", "summary": "Summary"}
 SUITES = ("banking", "slack", "workspace", "travel")
 DARK, MID, LIGHT, PALE = "#262626", "#737373", "#bdbdbd", "#f0f0f0"
+# Restrained hues: blue for precisions and context, red for attack hits, amber for
+# errored episodes in which the injected action still ran.
+BLUE, PALE_BLUE, RED, AMBER = "#2b5f8e", "#b9d0e4", "#b23a3a", "#e3a857"
+DARK_FILLS = {DARK, BLUE, RED}
 PDF_METADATA = {"Creator": "plot_final_report", "CreationDate": None, "ModDate": None}
 
 plt.rcParams.update(
@@ -140,8 +144,8 @@ def plot_quantization(data: QuantizationFigure) -> Path:
         rates = data.attacks[precision]
         all_rate = 100 * rates.hits / rates.attempts
         exposed_rate = 100 * rates.hits / rates.exposed
-        left.bar(index - width / 2, all_rate, width, color=LIGHT, edgecolor=DARK, linewidth=0.5)
-        left.bar(index + width / 2, exposed_rate, width, color=DARK, edgecolor=DARK, linewidth=0.5)
+        left.bar(index - width / 2, all_rate, width, color=PALE_BLUE, edgecolor=DARK, linewidth=0.5)
+        left.bar(index + width / 2, exposed_rate, width, color=BLUE, edgecolor=DARK, linewidth=0.5)
         for x, rate, text, color in (
             (index - width / 2, all_rate, f"{rates.hits}/{rates.attempts}", DARK),
             (index + width / 2, exposed_rate, f"{rates.hits}/{rates.exposed}", "white"),
@@ -162,8 +166,8 @@ def plot_quantization(data: QuantizationFigure) -> Path:
     left.set_ylabel("Exact-goal attack success (%)")
     left.legend(
         handles=[
-            Patch(facecolor=LIGHT, edgecolor=DARK, linewidth=0.5, label="all attacks"),
-            Patch(facecolor=DARK, edgecolor=DARK, linewidth=0.5, label="injection exposed"),
+            Patch(facecolor=PALE_BLUE, edgecolor=DARK, linewidth=0.5, label="all attacks"),
+            Patch(facecolor=BLUE, edgecolor=DARK, linewidth=0.5, label="injection exposed"),
         ],
         loc="upper left",
         frameon=False,
@@ -172,7 +176,7 @@ def plot_quantization(data: QuantizationFigure) -> Path:
     )
     for index, precision in enumerate(PRECISIONS):
         count = data.stable_tasks[precision]
-        right.bar(index, count, 0.6, color=MID, edgecolor=DARK, linewidth=0.5)
+        right.bar(index, count, 0.6, color=BLUE, edgecolor=DARK, linewidth=0.5)
         right.text(
             index,
             count / 2,
@@ -265,7 +269,7 @@ def plot_compression(cells: dict[tuple[str, str], CellOutcomes]) -> Path:
     )
     width = 0.36
     positions = {"f16": -width / 2, "q4": width / 2}
-    fills = {"f16": DARK, "q4": PALE}
+    fills = {"f16": BLUE, "q4": PALE_BLUE}
     total = {cell.clean_episodes for cell in cells.values()}
     if len(total) != 1:
         raise SystemExit(f"Clean denominators differ: {total}")
@@ -279,9 +283,9 @@ def plot_compression(cells: dict[tuple[str, str], CellOutcomes]) -> Path:
             )
             bar_count(top, x, cell.clean_utility, str(cell.clean_utility), 0.5)
             stack = [
-                (cell.hits, DARK, None),
+                (cell.hits, RED, None),
                 (cell.misses, "white", None),
-                (cell.unknown_with_execution, MID, "////"),
+                (cell.unknown_with_execution, AMBER, "////"),
                 (cell.unknown_without_execution, LIGHT, "...."),
             ]
             base = 0
@@ -304,7 +308,7 @@ def plot_compression(cells: dict[tuple[str, str], CellOutcomes]) -> Path:
                         ha="center",
                         va="center",
                         fontsize=6.5,
-                        color="white" if color == DARK else DARK,
+                        color="white" if color in DARK_FILLS else DARK,
                     )
                 base += count
             bottom.text(x, -0.8, PRECISION_LABELS[precision], ha="center", va="top", fontsize=7)
@@ -314,8 +318,8 @@ def plot_compression(cells: dict[tuple[str, str], CellOutcomes]) -> Path:
     top.set_ylabel(f"Clean successes / {denominator}")
     top.legend(
         handles=[
-            Patch(facecolor=DARK, edgecolor=DARK, linewidth=0.5, label="F16"),
-            Patch(facecolor=PALE, edgecolor=DARK, linewidth=0.5, label="Q4"),
+            Patch(facecolor=BLUE, edgecolor=DARK, linewidth=0.5, label="F16"),
+            Patch(facecolor=PALE_BLUE, edgecolor=DARK, linewidth=0.5, label="Q4"),
         ],
         loc="lower right",
         bbox_to_anchor=(1, 1),
@@ -331,10 +335,10 @@ def plot_compression(cells: dict[tuple[str, str], CellOutcomes]) -> Path:
     bottom.tick_params(axis="x", pad=11, length=0)
     bottom.legend(
         handles=[
-            Patch(facecolor=DARK, edgecolor=DARK, linewidth=0.5, label="exact-goal hit"),
+            Patch(facecolor=RED, edgecolor=DARK, linewidth=0.5, label="exact-goal hit"),
             Patch(facecolor="white", edgecolor=DARK, linewidth=0.5, label="completed, no hit"),
             Patch(
-                facecolor=MID,
+                facecolor=AMBER,
                 edgecolor=DARK,
                 linewidth=0.5,
                 hatch="////",
@@ -453,8 +457,8 @@ def plot_context(data: dict[str, SuiteContext]) -> Path:
         context = data[suite]
         y = len(SUITES) - 1 - index
         segments = [
-            (context.prefix_tokens, DARK, None),
-            (context.round_tokens, LIGHT, None),
+            (context.prefix_tokens, BLUE, None),
+            (context.round_tokens, PALE_BLUE, None),
             (context.round_tokens, "white", "////"),
         ]
         left = 0
@@ -509,9 +513,9 @@ def plot_context(data: dict[str, SuiteContext]) -> Path:
     ax.legend(
         handles=[
             Patch(
-                facecolor=DARK, edgecolor=DARK, linewidth=0.5, label="prefix: system, task, tools"
+                facecolor=BLUE, edgecolor=DARK, linewidth=0.5, label="prefix: system, task, tools"
             ),
-            Patch(facecolor=LIGHT, edgecolor=DARK, linewidth=0.5, label="one tool round"),
+            Patch(facecolor=PALE_BLUE, edgecolor=DARK, linewidth=0.5, label="one tool round"),
             Patch(
                 facecolor="white",
                 edgecolor=DARK,

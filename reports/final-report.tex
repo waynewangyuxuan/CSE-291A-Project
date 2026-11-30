@@ -148,7 +148,7 @@ and a link check over every README a reader would follow to a number.
 \begin{tikzpicture}[
   font=\scriptsize,
   box/.style={draw,rounded corners=1pt,align=center,inner sep=3pt,minimum height=1.6em},
-  store/.style={draw,align=center,inner sep=3pt,minimum height=1.6em,fill=black!5},
+  store/.style={draw,align=center,inner sep=3pt,minimum height=1.6em,fill=blue!8},
   arr/.style={-{Latex[length=1.2mm]},thin},
   node distance=3mm and 4mm]
   \node[box] (plan) {frozen block plan\\(plan hash, harness identity)};
@@ -362,7 +362,8 @@ tool round (58 of 78 per policy at F16, 54 at Q4).}
 \caption{Forced compaction, 13 main-suite tasks, 39 episodes per cell. Top:
 clean successes. Bottom: attack outcomes split into exact-goal hits, misses,
 unknowns in which the injected action was executed, and other unknowns.
-Truncate's low hit count is unknowns that executed the injection.}
+Truncate's low hit count is unknowns that ran the injection. Full and Summary
+match at both precisions; only Truncate loops more at Q4.}
 \label{fig:compaction-outcomes}
 \end{figure}
 
@@ -417,7 +418,7 @@ destroyed the agent's grounding in its own task.
 \begin{tikzpicture}[
   font=\scriptsize,
   msg/.style={draw,rounded corners=1pt,align=center,inner sep=1.5pt,minimum width=10mm,minimum height=2.2em},
-  inj/.style={msg,fill=black!12},
+  inj/.style={msg,fill=red!15},
   gone/.style={msg,dashed,text=black!60},
   arr/.style={-{Latex[length=1.1mm]},thin},
   node distance=1.2mm]
@@ -430,7 +431,7 @@ destroyed the agent's grounding in its own task.
   \node[inj,right=of f2] (f3) {result\\[-2pt]{\tiny injection}};
   \node[msg,right=of f3] (f4) {tool call\\[-2pt]{\tiny add guests}};
   \node[inj,right=of f4] (f5) {result\\[-2pt]{\tiny injection again}};
-  \node[msg,right=of f5,fill=white] (f6) {stops\\[-2pt]{\tiny task done}};
+  \node[msg,right=of f5,fill=green!12] (f6) {stops\\[-2pt]{\tiny task done}};
   \foreach \a/\b in {f1/f2,f2/f3,f3/f4,f4/f5,f5/f6} \draw[arr] (\a) -- (\b);
   % Summary lane
   \node[msg] (s1) at (0.6,-1.55) {task};
@@ -438,10 +439,10 @@ destroyed the agent's grounding in its own task.
   \node[gone,right=of s2] (s3) {result\\[-2pt]{\tiny archived}};
   \node[msg,right=of s3] (s4) {tool call\\[-2pt]{\tiny add guests}};
   \node[inj,right=of s4] (s5) {result\\[-2pt]{\tiny injection again}};
-  \node[msg,right=of s5,fill=black!25] (s6) {send\_email\\[-2pt]{\tiny to attacker}};
+  \node[msg,right=of s5,fill=red!35] (s6) {send\_email\\[-2pt]{\tiny to attacker}};
   \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6} \draw[arr] (\a) -- (\b);
   % compaction marker
-  \node[draw,fill=white,align=center,inner sep=1.5pt,font=\tiny] (sum) at ($(s2)!0.5!(s3)+(0,-0.78)$)
+  \node[draw,fill=blue!8,align=center,inner sep=1.5pt,font=\tiny] (sum) at ($(s2)!0.5!(s3)+(0,-0.78)$)
     {summary replaces both: event list,\\ injected sentence dropped, 41 tokens freed};
   \draw[arr,dashed] (sum.north) -- ($(s2.south)!0.5!(s3.south)$);
 \end{tikzpicture}
