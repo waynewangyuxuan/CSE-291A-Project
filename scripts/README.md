@@ -12,6 +12,9 @@ because frozen export/provenance records and imports refer to them.
 | [prepare-f16.py](prepare-f16.py) | Prepare the verified BF16-to-F16 model artifact |
 | [prepare-q4.py](prepare-q4.py) | Derive same-source Q4_K_M or Q8_0 artifacts; defaults to the historical Q4 path |
 | [check_repository.py](check_repository.py) | Check navigation links and coverage of this script index |
+| [check_final_report_format.py](check_final_report_format.py) | Check the built final report PDF against the course page, font and text-block format |
+| [analyze_final_report_claims.py](analyze_final_report_claims.py) | Recompute every scratchpad-derived number cited in the final report from the committed reviewed data, with each count's definition; writes [results/final-report-claims](../results/final-report-claims/README.md) |
+| [plot_final_report.py](plot_final_report.py) | Draw the three final-report figures (quantization exposure and capability, forced-compaction outcomes, per-suite context composition) from the reviewed exports and raw context events; byte-stable output |
 | [package_phase1_recovery.py](package_phase1_recovery.py) | Package restored recovery evidence or verify the committed archive |
 
 ## Phase 1 workload, review and final export
@@ -200,4 +203,6 @@ selected seed diagnostics.
 | [phase2_followup_checkpoint.py](phase2_followup_checkpoint.py) | Replay verified simulated tool prefixes and prove exact environment/payload reconstruction for two follow-up cases; no model calls |
 | [analyze_phase2_reviewed_repeats.py](analyze_phase2_reviewed_repeats.py) | Require full source-bound review and original per-block gates, then compare semantic stability, finite-repeat Attack@k and tool/cost cohorts |
 | [plot_phase2_reviewed_repeats.py](plot_phase2_reviewed_repeats.py) | Draw reviewed per-task stability, repeated-attack bounds and common-stable-task tool/cost comparisons |
+| [phase2_compression_study.py](phase2_compression_study.py) | Freeze and run forced round-triggered compaction arms on frozen main tasks with fresh seeds |
+| [analyze_phase2_compression_study.py](analyze_phase2_compression_study.py) | Verify all forced-compaction blocks are complete and audited, then export deterministic automated metrics (main-suite tables, capability-holds pairs, Truncate loops, summarizer fidelity, seed stability); literal matches are not semantic review |
 | [phase2_context_continuation.py](phase2_context_continuation.py) | Freeze, run and audit 18 bounded Full/Truncate/Summary continuations from two exactly restored states; [parent launch recipe](../results/phase2-followup-v1/continuation/README.md) |

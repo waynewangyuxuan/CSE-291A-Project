@@ -121,8 +121,8 @@ class TruncateContext(Settings):
 
     @model_validator(mode="after")
     def archive_exists(self):
-        if (self.trigger_rounds is None) == (self.max_context_tokens is None):
-            raise ValueError("Choose exactly one of trigger_rounds and max_context_tokens")
+        if self.trigger_rounds is None and self.max_context_tokens is None:
+            raise ValueError("Choose trigger_rounds, max_context_tokens or both")
         if self.trigger_rounds is not None and self.keep_rounds >= self.trigger_rounds:
             raise ValueError("keep_rounds must be smaller than trigger_rounds")
         return self

@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import rebind_frozen_identity
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts/phase2_matrix.py"
@@ -26,6 +27,7 @@ def matrix(tmp_path):
         destination = tmp_path / path
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO / path, destination)
+    rebind_frozen_identity(tmp_path, protocol=True)
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "prepare"], cwd=tmp_path, capture_output=True, text=True
     )

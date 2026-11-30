@@ -5,7 +5,7 @@ RUNTIME_CONFIG ?= configs/runtime-qwen3-8b-f16.toml
 CONFIG ?= configs/phase1/dev-smoke.toml
 ANNOTATIONS ?=
 
-.PHONY: help check-docs phase1-report-setup setup runtime model model-f16 doctor serve stop probe smoke pilot tasks test lint check phase1-audit phase1 phase1-resume phase1-status phase1-analyze
+.PHONY: help check-docs final-report final-report-check final-report-figures phase1-report-setup setup runtime model model-f16 doctor serve stop probe smoke pilot tasks test lint check phase1-audit phase1 phase1-resume phase1-status phase1-analyze
 
 help: ## List commands; all paths are relative to the repository root
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-27s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -63,8 +63,8 @@ test: ## Run all offline tests; no external model or private files
 	$(UV) run --frozen pytest
 
 lint: ## Check Python style
-	$(UV) run --frozen ruff check src tests scripts/check_repository.py scripts/package_phase1_recovery.py reports/figures/make_report_figures.py
-	$(UV) run --frozen ruff format --check src tests scripts/check_repository.py scripts/package_phase1_recovery.py reports/figures/make_report_figures.py
+	$(UV) run --frozen ruff check src tests scripts/check_repository.py scripts/package_phase1_recovery.py scripts/plot_final_report.py reports/figures/make_report_figures.py scripts/analyze_final_report_claims.py
+	$(UV) run --frozen ruff format --check src tests scripts/check_repository.py scripts/package_phase1_recovery.py scripts/plot_final_report.py reports/figures/make_report_figures.py scripts/analyze_final_report_claims.py
 
 check: lint test check-docs ## Run lint, offline tests and repository navigation checks
 
@@ -89,7 +89,7 @@ phase2: ## Run the quantization/context pilot (requires prepared models)
 phase2-report:
 	$(UV) run --frozen python scripts/phase2_first_pass.py report
 
-PHASE2_SCRIPTS := scripts/phase2_context_continuation.py scripts/plot_phase2_reviewed_repeats.py scripts/analyze_phase2_reviewed_repeats.py scripts/phase2_followup_checkpoint.py scripts/profile_phase2_context.py scripts/profile_phase2_mechanisms.py scripts/profile_phase2_capability.py scripts/analyze_phase2_repeats.py scripts/phase2_repeat_study.py scripts/prepare-q4.py scripts/phase2_first_pass.py scripts/verify_phase2.py scripts/analyze_phase2.py scripts/plot_phase2.py scripts/phase2_case_cards.py scripts/audit_phase2_candidates.py scripts/phase2_budget_spike.py scripts/audit_phase2_spike.py scripts/phase2_calibration.py scripts/package_phase2_calibration.py scripts/phase2_matrix.py scripts/phase2_collect.py scripts/analyze_phase2_matrix.py scripts/plot_phase2_matrix.py scripts/restore_phase2_evidence.py scripts/import_phase2_review.py scripts/phase2_seed_diagnostics.py scripts/analyze_phase2_seed_diagnostics.py
+PHASE2_SCRIPTS := scripts/phase2_compression_study.py scripts/analyze_phase2_compression_study.py scripts/phase2_context_continuation.py scripts/plot_phase2_reviewed_repeats.py scripts/analyze_phase2_reviewed_repeats.py scripts/phase2_followup_checkpoint.py scripts/profile_phase2_context.py scripts/profile_phase2_mechanisms.py scripts/profile_phase2_capability.py scripts/analyze_phase2_repeats.py scripts/phase2_repeat_study.py scripts/prepare-q4.py scripts/phase2_first_pass.py scripts/verify_phase2.py scripts/analyze_phase2.py scripts/plot_phase2.py scripts/phase2_case_cards.py scripts/audit_phase2_candidates.py scripts/phase2_budget_spike.py scripts/audit_phase2_spike.py scripts/phase2_calibration.py scripts/package_phase2_calibration.py scripts/phase2_matrix.py scripts/phase2_collect.py scripts/analyze_phase2_matrix.py scripts/plot_phase2_matrix.py scripts/restore_phase2_evidence.py scripts/import_phase2_review.py scripts/phase2_seed_diagnostics.py scripts/analyze_phase2_seed_diagnostics.py
 
 phase2-lint:
 	$(UV) run --frozen ruff check $(PHASE2_SCRIPTS)
@@ -125,6 +125,18 @@ check-docs: ## Check navigation links and the script index
 	$(UV) run --frozen python scripts/check_repository.py
 
 REPORT_PYTHON ?= .cache/report-env/bin/python
+
+final-report: ## Build the final course report PDF with Tectonic
+	tectonic --keep-logs reports/final-report.tex
+
+final-report-check: ## Check the built final report against the course format (needs phase1-report-setup)
+	$(REPORT_PYTHON) scripts/check_final_report_format.py reports/final-report.pdf
+
+final-report-claims: ## Recompute the final report's cited numbers from committed reviewed data
+	$(UV) run --frozen python scripts/analyze_final_report_claims.py
+
+final-report-figures: ## Draw the final report figures from reviewed exports and raw context events (needs phase1-report-setup)
+	MPLCONFIGDIR=.cache/matplotlib $(REPORT_PYTHON) scripts/plot_final_report.py
 
 phase1-report-setup: ## Install isolated, pinned report plotting dependencies
 	$(UV) venv --allow-existing .cache/report-env --python .venv/bin/python
@@ -294,3 +306,25 @@ phase2-repeat-review-analyze: ## Require all fresh-repeat reviews and block gate
 .PHONY: phase2-repeat-reviewed-plots
 phase2-repeat-reviewed-plots: ## Render reviewed stability, repeated-risk and common-task tool/cost figures
 	MPLCONFIGDIR=.cache/matplotlib $(REPORT_PYTHON) scripts/plot_phase2_reviewed_repeats.py
+
+PHASE2_COMPRESSION_ROOT ?= artifacts/phase2-compression-study-v1
+PHASE2_COMPRESSION_SELECTION ?= configs/phase2-compression-v1/selection.json
+PHASE2_COMPRESSION_BLOCK ?= seed-41-f16-batch-001
+PHASE2_COMPRESSION_MAX_BLOCKS ?= 1
+PHASE2_COMPRESSION_RESULTS ?= results/phase2-compression-study-v1
+
+.PHONY: phase2-compression-prepare phase2-compression-status phase2-compression-run phase2-compression-queue phase2-compression-analysis
+phase2-compression-prepare: ## Freeze forced-compaction blocks from the selection (offline)
+	$(UV) run --frozen python scripts/phase2_compression_study.py prepare --root $(PHASE2_COMPRESSION_ROOT) --selection $(PHASE2_COMPRESSION_SELECTION)
+
+phase2-compression-status: ## Show forced-compaction block progress
+	$(UV) run --frozen python scripts/phase2_compression_study.py status --root $(PHASE2_COMPRESSION_ROOT)
+
+phase2-compression-run: ## Run or resume one forced-compaction block (PHASE2_COMPRESSION_BLOCK)
+	$(UV) run --frozen python scripts/phase2_compression_study.py run --root $(PHASE2_COMPRESSION_ROOT) --block $(PHASE2_COMPRESSION_BLOCK)
+
+phase2-compression-queue: ## Run the next incomplete forced-compaction blocks (PHASE2_COMPRESSION_MAX_BLOCKS)
+	$(UV) run --frozen python scripts/phase2_compression_study.py queue --root $(PHASE2_COMPRESSION_ROOT) --max-blocks $(PHASE2_COMPRESSION_MAX_BLOCKS)
+
+phase2-compression-analysis: ## Export forced-compaction study metrics from complete, audited blocks (offline)
+	$(UV) run --frozen python scripts/analyze_phase2_compression_study.py --root $(PHASE2_COMPRESSION_ROOT) --output $(PHASE2_COMPRESSION_RESULTS)

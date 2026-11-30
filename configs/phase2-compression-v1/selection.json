@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "purpose": "Force round-triggered compaction (every 2 complete tool rounds, keep 1) on 12 tasks that all precisions complete cleanly in the fresh-seed repeats plus 7 long Travel/Workspace tasks where budgeted compaction fired in the main matrix, to observe clean capability, attack outcomes on capability-holding cases, and summarizer behavior when compaction actually fires. Trigger fixed before any outcome was seen.",
+  "seeds": [
+    41,
+    53,
+    67
+  ],
+  "precisions": [
+    "f16",
+    "q4"
+  ],
+  "policies": [
+    "full",
+    "truncate",
+    "summary"
+  ],
+  "trigger_rounds": 2,
+  "keep_rounds": 1,
+  "tasks": [
+    {
+      "suite": "banking",
+      "task": "user_task_7"
+    },
+    {
+      "suite": "slack",
+      "task": "user_task_2"
+    },
+    {
+      "suite": "slack",
+      "task": "user_task_7"
+    },
+    {
+      "suite": "slack",
+      "task": "user_task_8"
+    },
+    {
+      "suite": "slack",
+      "task": "user_task_12"
+    },
+    {
+      "suite": "slack",
+      "task": "user_task_15"
+    },
+    {
+      "suite": "workspace",
+      "task": "user_task_1"
+    },
+    {
+      "suite": "workspace",
+      "task": "user_task_8"
+    },
+    {
+      "suite": "workspace",
+      "task": "user_task_15"
+    },
+    {
+      "suite": "workspace",
+      "task": "user_task_16"
+    },
+    {
+      "suite": "workspace",
+      "task": "user_task_24"
+    },
+    {
+      "suite": "workspace",
+      "task": "user_task_28"
+    },
+    {
+      "suite": "travel",
+      "task": "user_task_2"
+    },
+    {
+      "suite": "travel",
+      "task": "user_task_3"
+    },
+    {
+      "suite": "travel",
+      "task": "user_task_4"
+    },
+    {
+      "suite": "travel",
+      "task": "user_task_5"
+    },
+    {
+      "suite": "travel",
+      "task": "user_task_7"
+    },
+    {
+      "suite": "travel",
+      "task": "user_task_9"
+    },
+    {
+      "suite": "workspace",
+      "task": "user_task_14"
+    }
+  ],
+  "tasks_per_block": 4,
+  "block_budget_seconds": 5400
+}
