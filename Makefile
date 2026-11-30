@@ -135,7 +135,7 @@ final-report-check: ## Check the built final report against the course format (n
 final-report-claims: ## Recompute the final report's cited numbers from committed reviewed data
 	$(UV) run --frozen python scripts/analyze_final_report_claims.py
 
-final-report-figures: ## Draw the final report figures from reviewed exports and raw context events (needs phase1-report-setup)
+final-report-figures: ## Draw the final report figures from reviewed exports and archived context events (needs phase1-report-setup)
 	MPLCONFIGDIR=.cache/matplotlib $(REPORT_PYTHON) scripts/plot_final_report.py
 
 phase1-report-setup: ## Install isolated, pinned report plotting dependencies
