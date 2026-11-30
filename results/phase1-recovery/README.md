@@ -12,6 +12,11 @@ copies of the historical traces.
   20 errors. One additional request had no terminal event at the episode deadline.
 - [168 trace annotations](reviewed-traces.csv) and [review gate](review-coverage.json)
 - [54 supplemental retries](error-retries/summary.json)
+
+These tables were exported by `make phase1-recovery-export`
+(`scripts/export_phase1_evaluation.py`) from the restored working tree on the
+collection machine; `make phase1-recovery-verify` checks the committed archive
+without it.
 - [Checksummed evidence archive](../../artifacts/phase1-recovery/evidence.tar.gz)
 
 The native analyzer and complete exporter both passed. Review covers all 120
