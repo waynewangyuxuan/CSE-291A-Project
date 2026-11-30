@@ -4,10 +4,13 @@ Run commands from the repository root. `make` or `make help` lists the supported
 entry points. Ordinary development, report generation, and live inference have
 separate requirements.
 
-Phase 2 is complete: [1,098 formal episodes](../results/phase2-main-v1/README.md)
-and [24 selected diagnostic episodes](../results/phase2-seed-diagnostics-v1/README.md),
-all trace-reviewed. Use the offline report and recovery commands below to inspect
-them. The [batch plan](phase2-batches.md) records the frozen collection design and
+Collection is complete: [1,098 formal episodes](../results/phase2-main-v1/README.md),
+[24 selected diagnostic episodes](../results/phase2-seed-diagnostics-v1/README.md),
+[612 fresh-seed repeats](../results/phase2-followup-v1/reviewed-analysis/README.md)
+and the [684-episode forced-compaction study](../results/phase2-compression-study-v1/README.md),
+all trace-reviewed. The [final report](../reports/final-report.tex) is the course
+deliverable; the section below rebuilds it and every number in it offline. The
+[batch plan](phase2-batches.md) records the frozen collection design and
 completion. `make phase2-spike-status` refers only to the 18-episode development
 spike; `phase2-prepare` and `phase2` remain historical pilot commands.
 
@@ -83,6 +86,33 @@ requires the three tables to match the committed final bytes. It refuses changed
 existing destination files. The [diagnostic supplement's recovery recipe](../results/phase2-seed-diagnostics-v1/README.md)
 separately restores 276 files and reproduces all 24 episode audits and three
 comparison exports. The cohorts and selected diagnostics are never pooled.
+
+## Build the final report: no inference
+
+After `make setup`, Tectonic and `make phase1-report-setup`:
+
+```sh
+make final-report-claims      # recompute every number the report cites
+make final-report-figures     # redraw the three generated figures
+make final-report             # build reports/final-report.pdf
+make final-report-check       # check the course format of the built PDF
+```
+
+`final-report-claims` reads only committed reviewed exports under `results/`
+and writes `results/final-report-claims/analysis.json` with a README that maps
+each claim to its source; `final-report-figures` reads the same exports plus
+the committed forced-compaction block archives. Both are deterministic, so a
+clean checkout leaves no diff. The two TikZ diagrams live in the `.tex` source.
+`final-report-check` verifies letter paper, four to six body pages before the
+references, a 7 in × 9 in text block, 10 pt body text and a page number on
+every page. The built PDF is not committed.
+
+To regenerate the forced-compaction study's own tables, restore its blocks
+from the committed archives first; the analysis refuses incomplete blocks:
+
+```sh
+make phase2-compression-restore   # extract archives/*.tar.gz, then rerun the analysis
+```
 
 ## Start local inference
 
