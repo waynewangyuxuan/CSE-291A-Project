@@ -32,22 +32,23 @@ Quantization and Context Management in a Local Tool-Using Agent}
 \maketitle
 
 \begin{abstract}
-Local tool-using agents are deployed under two cost-driven settings: quantized
-weights and a bounded context that drops or summarizes history. We measure
-what both do to a Qwen3-8B agent facing indirect prompt injection in AgentDojo.
-Across 3,036 episodes (F16, Q8\_0 and Q4\_K\_M; Full, Truncate and Summary
-context under a 7,040-token budget) with 1,920 traces reviewed by hand, the
-benchmark's own scores mislead, so we first restate the measures: unknowns are
-never resistance, rates are conditioned on exposure and on paired clean
-success, and a broader label records any unauthorized action. Two results
-follow for this model on these tasks. Precision does not change
-susceptibility: an exposed Q4 agent follows the injection as often as F16, and
-Q4's lower aggregate rate is four tasks it can no longer reach. Compacting the
-history buys no security: under the default budget it almost never fires;
-forced, truncation re-executes the injected action in loops the checker scores
-as unknown, and summarization keeps the task but turns misses into hits by
-discarding the record of actions already taken, while freeing about 5\% of a
-context that the tool schema, not the history, fills.
+Local tool-using agents run under two cost-driven settings: quantized weights
+and a bounded context that drops or summarizes history. We ask what each does
+to task completion and prompt-injection resistance for a Qwen3-8B agent on
+AgentDojo, across 3,036 episodes at three precisions (F16, Q8\_0, Q4\_K\_M)
+and three context policies (Full, Truncate, Summary), with 1,920 traces
+reviewed by hand. Three findings. The benchmark's own scoring gets both
+questions wrong: it misses off-target unauthorized actions and records an
+agent that executes the injected action in a loop as an error, so every rate
+we report is conditioned on exposure and checked against the trace.
+Quantization changes capability, not susceptibility: an exposed Q4 agent
+follows the injection as often as F16, and its lower headline attack rate
+comes from the tasks it can no longer complete. Context compaction buys no
+security: under a realistic budget it almost never fires, because the fixed
+prefix of prompt and tool schemas fills the context; forced to fire,
+truncation loops on the injected action and summarization turns misses into
+hits by discarding the record of actions already taken. Precision is a
+capability choice and compaction a cost choice; neither is a security control.
 \end{abstract}
 
 % ---------------------------------------------------------------- 0.5 page
